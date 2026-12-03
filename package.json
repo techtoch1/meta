@@ -1,0 +1,7 @@
+{
+  "name": "aligned-meta-health-check",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": { "build": "python3 build.py", "start": "node server/server.js", "test": "node --test test/*.test.js" }
+}

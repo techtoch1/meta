@@ -104,7 +104,12 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .empty { padding: 20px 16px; color: var(--muted); font-size: 14px; }
 .sig { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; margin-top: 32px; }
 .foot { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
-.theme { position: absolute; }
+.mpanel { margin-top: 16px; border: 1px solid var(--accent); padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.mpanel select { width: auto; min-width: 220px; max-width: 100%; }
+.mpanel .grow { flex: 1 1 260px; min-width: 0; font-size: 14px; }
+.mresult { margin-top: 12px; font-size: 14px; background: var(--bg-subtle); border: 1px solid var(--border); padding: 12px 16px; }
+.mresult ul { margin: 6px 0 0; padding-left: 20px; }
+
 @media (max-width: 640px) {
   .check { grid-template-columns: 40px minmax(0, 1fr); }
   .check .seg { grid-column: 2; justify-self: start; }
@@ -130,6 +135,14 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <label class="f">Checked by (Aligned)<input type="text" id="m_by" data-meta="by"></label>
       <label class="f">Next review date<input type="date" id="m_next" data-meta="next"></label>
     </div>
+    <div class="mpanel" id="mpanel" hidden>
+      <div class="grow"><strong>Meta connection</strong><br><span id="mstate">Read-only. The client’s admin logs in and approves; Aligned never sees their password.</span></div>
+      <a class="btn" id="mconnect" href="/auth/login" style="text-decoration:none">Connect Meta</a>
+      <select id="mbiz" aria-label="Business portfolio" hidden></select>
+      <button class="btn" id="mscan" type="button" hidden>Scan portfolio</button>
+      <button class="btn ghost" id="mout" type="button" hidden>Disconnect</button>
+    </div>
+    <div class="mresult" id="mresult" hidden></div>
   </header>
 
   <div class="bar" id="bar"><div class="in">
@@ -426,6 +439,47 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     if (!armed) { armed = true; b.textContent = "Click again to clear everything"; setTimeout(function () { armed = false; b.textContent = "Start a new client"; }, 4000); return; }
     S = { meta: {}, assets: {}, res: {}, notes: {}, plan: {}, tickets: {}, extra: {} }; save(); location.reload();
   });
+
+  // ---- Meta integration (only active when served by server/server.js) ----
+  function applyScan(r) {
+    ASSETS.forEach(function (n, i) { var a = r.assets[n]; if (!a) return;
+      var cur = S.assets[i] = S.assets[i] || {};
+      ["name", "id", "owner", "ctl"].forEach(function (f) { var v = f === "ctl" ? a.control : a[f]; if (v) { cur[f] = v; $("a_" + i + "_" + (f === "ctl" ? "ctl" : f)).value = v; } }); });
+    if (r.business.name && !S.meta.client) { S.meta.client = r.business.name; $("m_client").value = r.business.name; }
+    var set = 0, noted = 0;
+    Object.keys(r.suggestions).forEach(function (id) {
+      var sg = r.suggestions[id], rad = sg.result && $("r_" + id + "_" + sg.result);
+      if (rad && !S.res[id]) { S.res[id] = sg.result; rad.checked = true; set++; }
+      var ta = $("n_" + id);
+      if (ta && sg.note && !S.notes[id]) { S.notes[id] = "Meta scan: " + sg.note; ta.value = S.notes[id]; ta.rows = 2; noted++; }
+    });
+    save(); refresh();
+    var errs = Object.keys(r.errors || {});
+    $("mresult").hidden = false;
+    $("mresult").innerHTML = "<strong>Scan of " + esc(r.business.name) + " finished.</strong> " + set + " checks pre-marked, " + noted + " notes added. Review each one; a person confirms the result."
+      + "<ul>" + r.notScanned.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("")
+      + (errs.length ? "<li>Not readable with this login (permissions or no access): " + esc(errs.join(", ")) + ".</li>" : "") + "</ul>";
+  }
+  function api(path, opt) { return fetch(path, opt).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); }); }
+  try {
+    api("/api/status").then(function (st) {
+      if (!st.configured) return;
+      $("mpanel").hidden = false;
+      if (!st.connected) return;
+      $("mconnect").hidden = true; $("mout").hidden = false;
+      return api("/api/businesses").then(function (b) {
+        var sel = $("mbiz"); sel.hidden = false; $("mscan").hidden = false;
+        b.businesses.forEach(function (x) { sel.appendChild(el("option", { value: x.id }, esc(x.name + " (" + x.id + ")"))); });
+        $("mstate").textContent = b.businesses.length ? "Connected. Choose the client’s portfolio and scan." : "Connected, but this login has no Business Portfolio.";
+      });
+    }).catch(function () {});
+  } catch (e) {}
+  $("mscan").addEventListener("click", function () {
+    $("mstate").textContent = "Scanning…"; $("mscan").disabled = true;
+    api("/api/scan?business=" + encodeURIComponent($("mbiz").value), { method: "POST" }).then(function (r) { applyScan(r); $("mstate").textContent = "Scanned " + new Date(r.scannedAt).toLocaleTimeString() + "."; })
+      .catch(function (e) { $("mstate").textContent = "Scan failed: " + e.message; }).then(function () { $("mscan").disabled = false; });
+  });
+  $("mout").addEventListener("click", function () { api("/auth/logout", { method: "POST" }).catch(function () {}).then(function () { location.href = "/"; }); });
 
   load();
   renderAssets();
