@@ -1,0 +1,436 @@
+<title>Meta Access Health Check</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: left-aligned single column, wide open right side, rule-and-dot section breaks, sticky progress strip. */
+:root {
+  --poseidon: #187bcd; --charcoal: #333334; --tiara: #c3ced3; --adalyn: #b7daea; --sapphire: #013851;
+  --bg: #ffffff; --bg-subtle: #f5f8fa; --surface: #ffffff;
+  --text: #333334; --muted: #6b6f72; --heading: #187bcd; --accent: #187bcd; --border: #c3ced3;
+  --on-accent: #ffffff;
+  --ok: #0f7a4a; --ok-bg: #e3f3ea; --fix: #a35200; --fix-bg: #fdeed8; --na: #6b6f72; --na-bg: #eceff1;
+  --font: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --logo-light: block; --logo-dark: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1c1d; --bg-subtle: #262627; --surface: #2b2b2c;
+    --text: #eef1f2; --muted: #c3ced3; --heading: #b7daea; --accent: #4a9ede; --border: #4a4a4c;
+    --on-accent: #0d1b24;
+    --ok: #62d396; --ok-bg: #16352a; --fix: #ffb35c; --fix-bg: #3d2a12; --na: #c3ced3; --na-bg: #38383a;
+    --logo-light: none; --logo-dark: block; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1c1d; --bg-subtle: #262627; --surface: #2b2b2c;
+  --text: #eef1f2; --muted: #c3ced3; --heading: #b7daea; --accent: #4a9ede; --border: #4a4a4c;
+  --on-accent: #0d1b24;
+  --ok: #62d396; --ok-bg: #16352a; --fix: #ffb35c; --fix-bg: #3d2a12; --na: #c3ced3; --na-bg: #38383a;
+  --logo-light: none; --logo-dark: block; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; }
+.wrap { max-width: 980px; margin: 0 auto; }
+.logo-light { display: var(--logo-light); } .logo-dark { display: var(--logo-dark); }
+.logo { height: 34px; width: auto; max-width: 100%; margin-top: 32px; }
+.eyebrow { font-size: 12px; font-weight: 300; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.02; font-weight: 700; color: var(--heading); margin: 8px 0 16px; text-wrap: balance; text-transform: uppercase; }
+h2 { font-size: 28px; line-height: 1.2; font-weight: 700; color: var(--heading); margin: 0 0 8px; text-wrap: balance; }
+.lede { font-weight: 300; font-size: 18px; max-width: 60ch; margin: 0 0 24px; }
+.rule { height: 1px; background: var(--text); position: relative; margin: 0 0 24px; }
+.rule::after { content: ""; position: absolute; right: 0; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--poseidon); }
+section { margin-top: 64px; }
+section > .eyebrow { margin-bottom: 4px; }
+.intro { max-width: 68ch; margin: 0 0 24px; }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 24px; background: var(--bg-subtle); padding: 24px; border: 1px solid var(--border); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); min-width: 0; }
+input[type=text], input[type=date], select, textarea { font: inherit; font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 0; padding: 8px 10px; width: 100%; min-width: 0; }
+textarea { resize: vertical; min-height: 42px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0; border: 1px solid var(--border); margin-bottom: 24px; }
+.legend div { padding: 10px 14px; display: flex; gap: 12px; align-items: baseline; background: var(--bg-subtle); border-bottom: 1px solid var(--border); font-size: 14px; }
+.tag { font-weight: 700; font-size: 12px; letter-spacing: .06em; padding: 2px 8px; flex: none; }
+.tag.ok { color: var(--ok); background: var(--ok-bg); } .tag.fix { color: var(--fix); background: var(--fix-bg); } .tag.na { color: var(--na); background: var(--na-bg); }
+.tbl-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; }
+th { text-align: left; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--adalyn) 55%, var(--bg)); padding: 10px 12px; }
+td { padding: 6px 8px; border-top: 1px solid var(--border); vertical-align: middle; }
+td.asset { font-weight: 600; padding-left: 12px; white-space: nowrap; }
+.checks { border: 1px solid var(--border); }
+.check { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px; border-top: 1px solid var(--border); align-items: start; }
+.check:first-child { border-top: 0; }
+.check .id { font-weight: 700; color: var(--heading); }
+.check h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.check p { margin: 2px 0 0; font-size: 14px; color: var(--muted); max-width: 62ch; }
+.check textarea { grid-column: 2 / -1; }
+.check[data-r="fix"] { background: var(--fix-bg); }
+.check[data-r="fix"] .id { color: var(--fix); }
+.seg { display: inline-flex; border: 1px solid var(--border); flex: none; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { padding: 6px 14px; font-size: 14px; cursor: pointer; background: var(--surface); border-left: 1px solid var(--border); min-width: 54px; text-align: center; user-select: none; }
+.seg label:first-of-type { border-left: 0; }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.seg input:checked + label.ok { background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+.seg input:checked + label.fix { background: var(--fix); color: #fff; font-weight: 700; }
+.seg input:checked + label.na { background: var(--na-bg); color: var(--na); font-weight: 700; }
+.seg input:checked + label.done { background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+.seg input:checked + label.have { background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+.seg input:checked + label.missing { background: var(--fix); color: #fff; font-weight: 700; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg input:checked + label.fix, :root:not([data-theme="light"]) .seg input:checked + label.missing { color: #1c1c1d; } }
+:root[data-theme="dark"] .seg input:checked + label.fix, :root[data-theme="dark"] .seg input:checked + label.missing { color: #1c1c1d; }
+.sub { font-size: 20px; font-weight: 600; margin: 40px 0 12px; }
+.callout { background: var(--poseidon); color: #fff; padding: 20px 24px; margin: 0 0 24px; }
+.callout strong { font-size: 18px; }
+.callout a { color: #fff; font-weight: 600; }
+.callout p { margin: 4px 0 0; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); margin-top: 24px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.bar .in { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 0; }
+.bar nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.bar nav a { color: var(--text); text-decoration: none; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); }
+.bar nav a:hover { border-color: var(--accent); color: var(--accent); }
+.counts { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.prog { flex-basis: 100%; height: 4px; background: var(--border); }
+.prog i { display: block; height: 100%; background: var(--poseidon); width: 0; transition: width .2s; }
+.btn { font: inherit; font-size: 14px; font-weight: 600; padding: 9px 18px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; border-radius: 0; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:hover { filter: brightness(1.08); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; align-items: center; }
+.note-s { font-size: 13px; color: var(--muted); }
+.empty { padding: 20px 16px; color: var(--muted); font-size: 14px; }
+.sig { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; margin-top: 32px; }
+.foot { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.theme { position: absolute; }
+@media (max-width: 640px) {
+  .check { grid-template-columns: 40px minmax(0, 1fr); }
+  .check .seg { grid-column: 2; justify-self: start; }
+  .check textarea { grid-column: 1 / -1; }
+  section { margin-top: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <img class="logo logo-light" alt="ALIGNED" src="__LOGO_LIGHT__">
+  <img class="logo logo-dark" alt="ALIGNED" src="__LOGO_DARK__">
+
+  <header style="margin-top:64px">
+    <p class="eyebrow">Client checklist · Meta assets</p>
+    <h1>Meta access recovery &amp; account health</h1>
+    <p class="lede">Run this with every customer who advertises or sells on Facebook, Instagram or WhatsApp.</p>
+    <div class="meta">
+      <label class="f">Client<input type="text" id="m_client" data-meta="client"></label>
+      <label class="f">Date<input type="date" id="m_date" data-meta="date"></label>
+      <label class="f">Client contact &amp; role<input type="text" id="m_contact" data-meta="contact"></label>
+      <label class="f">Phone / email<input type="text" id="m_phone" data-meta="phone"></label>
+      <label class="f">Checked by (Aligned)<input type="text" id="m_by" data-meta="by"></label>
+      <label class="f">Next review date<input type="date" id="m_next" data-meta="next"></label>
+    </div>
+  </header>
+
+  <div class="bar" id="bar"><div class="in">
+    <nav aria-label="Sections"><a href="#A">A Assets</a><a href="#B">B Access</a><a href="#C">C Security</a><a href="#D">D Verification</a><a href="#E">E Health</a><a href="#F">F Recovery</a><a href="#G">G Plan</a></nav>
+    <div class="counts" aria-live="polite"><span><span class="tag ok" id="cOk">0</span> OK</span><span><span class="tag fix" id="cFix">0</span> Fix</span><span><span class="tag na" id="cNa">0</span> N/A</span><span id="cLeft"></span></div>
+    <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+  </div></div>
+
+  <section id="how" style="margin-top:40px">
+    <p class="eyebrow">How to use</p>
+    <h2>One checklist per customer</h2>
+    <div class="rule"></div>
+    <p class="intro">Most Meta problems we see are not hacks. The page was set up years ago by a former employee, an old agency or a web developer, and nobody inside the business has full control anymore. This checklist finds that early, before it blocks an ad campaign or a WhatsApp launch.</p>
+    <ul class="intro">
+      <li><strong>Run it with the client on screen.</strong> The client’s owner or admin logs in; we guide. We never ask for their Facebook password.</li>
+      <li><strong>Start with Section A.</strong> Record every asset and its ID. Meta support cannot act on a claim without IDs.</li>
+      <li><strong>Mark each check</strong> OK, Fix or N/A, and write the fix in Notes. Anything marked Fix goes into the action plan in Section G automatically.</li>
+      <li><strong>If nobody at the client has full control</strong> of an asset, go to Section F (access recovery) before anything else.</li>
+      <li><strong>Repeat every 6 months</strong>, and whenever an admin, employee or agency leaves.</li>
+    </ul>
+    <div class="legend">
+      <div><span class="tag ok">OK</span> In place and owned by the client. No action.</div>
+      <div><span class="tag fix">Fix</span> Missing, wrong, or controlled by someone outside the business. Add to the action plan.</div>
+      <div><span class="tag na">N/A</span> The client doesn’t use this asset.</div>
+    </div>
+  </section>
+
+  <section id="A">
+    <p class="eyebrow">Section A</p>
+    <h2>Asset inventory</h2>
+    <div class="rule"></div>
+    <p class="intro">Fill in one row per asset. “Owner” is the Business Portfolio that owns it, which can differ from who has access. Find IDs in Business Settings, Page settings, WhatsApp Manager and Events Manager.</p>
+    <div class="tbl-scroll"><table>
+      <thead><tr><th>Asset</th><th>Name / handle</th><th>ID</th><th>Owned by (portfolio)</th><th>Client has full control?</th></tr></thead>
+      <tbody id="assets"></tbody>
+    </table></div>
+  </section>
+
+  <section id="B"><p class="eyebrow">Section B</p><h2>Access and ownership</h2><div class="rule"></div><div id="callB"></div><div class="checks" id="listB"></div></section>
+  <section id="C"><p class="eyebrow">Section C</p><h2>Security</h2><div class="rule"></div><div class="checks" id="listC"></div></section>
+  <section id="D"><p class="eyebrow">Section D</p><h2>Verification and business details</h2><div class="rule"></div><div class="checks" id="listD"></div></section>
+  <section id="E"><p class="eyebrow">Section E</p><h2>Account health</h2><div class="rule"></div><div class="checks" id="listE"></div></section>
+
+  <section id="F">
+    <p class="eyebrow">Section F</p>
+    <h2>Access recovery</h2>
+    <div class="rule"></div>
+    <p class="intro">Use this when nobody inside the business has full control of an asset. Work through the steps in order; most cases are solved at steps 2 or 3 without contacting Meta.</p>
+    <div class="checks" id="listF"></div>
+    <h3 class="sub">Documents for a recovery claim</h3>
+    <div class="checks" id="listR"></div>
+    <h3 class="sub">Meta support ticket log</h3>
+    <div class="tbl-scroll"><table>
+      <thead><tr><th>Date</th><th>Channel</th><th>Ticket / case #</th><th>Outcome / next step</th></tr></thead>
+      <tbody id="tickets"></tbody>
+    </table></div>
+  </section>
+
+  <section id="G">
+    <p class="eyebrow">Section G</p>
+    <h2>Action plan and sign-off</h2>
+    <div class="rule"></div>
+    <p class="intro">Every check marked Fix appears here. Agree an owner and a date with the client before leaving the meeting.</p>
+    <div class="tbl-scroll"><table>
+      <thead><tr><th style="width:80px">Check #</th><th>Action</th><th style="width:150px">Owner</th><th style="width:150px">Due</th></tr></thead>
+      <tbody id="plan"></tbody>
+    </table></div>
+    <div class="sig">
+      <label class="f">For the client: name, signature, date<input type="text" id="s_client" data-meta="sigClient"></label>
+      <label class="f">For Aligned: name, signature, date<input type="text" id="s_aligned" data-meta="sigAligned"></label>
+    </div>
+    <div class="actions">
+      <button class="btn" id="copy" type="button">Copy summary</button>
+      <button class="btn ghost" id="reset" type="button">Start a new client</button>
+      <span class="note-s" id="status" role="status"></span>
+    </div>
+    <p class="note-s">Entries are saved in this browser only. Copy the summary into the client’s record before closing.</p>
+  </section>
+
+  <p class="foot">Confidential · client working copy · Aligned, Hazmieh, Beirut, Lebanon · aligned-tech.com</p>
+</div>
+
+<script>
+(function () {
+  var CHECKS = {
+    B: [
+      ["B1","Someone inside the business has full control of every asset","Page settings → Page access, and Business Settings → Users / Accounts. If no one does, go to Section F."],
+      ["B2","At least two internal admins with full control","Owner plus a trusted backup. One admin is a single point of failure."],
+      ["B3","All assets are owned by the client’s own Business Portfolio","Not by an agency, freelancer, developer or ex-employee’s portfolio. Check the “owner” field on each asset."],
+      ["B4","No former employees or unknown people still have access","Remove anyone who has left or whom the client cannot identify."],
+      ["B5","Agencies (including Aligned) are partners, not admins","Partner access through Business Settings → Partners can be removed cleanly. Personal admin roles cannot be controlled the same way."],
+      ["B6","Instagram account is linked to the Page and in the portfolio","Check both the Page’s linked accounts and Business Settings → Instagram accounts."],
+      ["B7","Portfolio contact email is on the company domain","Not a personal Gmail or an ex-employee mailbox. Meta sends security and policy notices here."],
+      ["B8","Access register is written down and current","Who has what role on which asset, since when. Keep a copy in the client’s shared drive."]
+    ],
+    C: [
+      ["C1","Two-factor authentication on every admin profile","Prefer an authenticator app over SMS."],
+      ["C2","Portfolio requires 2FA for its people","Business Settings → Security Center → two-factor authentication requirement."],
+      ["C3","Admin profiles are real, active and unrestricted","Real names matching their IDs (needed if recovery is ever required). No disabled or restricted profiles."],
+      ["C4","Login emails for admins are secure and on the company domain where possible","Workspace accounts with 2FA, not shared or abandoned mailboxes."],
+      ["C5","No unknown apps, system users or integrations","Business Settings → Integrations / System users. Remove anything unused or unrecognised."],
+      ["C6","No suspicious recent logins or security alerts","Review active sessions and Security Center alerts on admin profiles."],
+      ["C7","Team knows Meta never asks for passwords or codes by DM","Fake “Meta Support” messages and copyright-warning links are the main way pages get taken."]
+    ],
+    D: [
+      ["D1","Business verification completed","Security Center shows the portfolio as verified. Needed for WhatsApp API scale-up and higher limits."],
+      ["D2","Domain verified in the portfolio","Brand safety → Domains. Verify with a DNS TXT record on the client’s domain (Aligned can add it)."],
+      ["D3","Legal name and address match the commercial registration","Mismatches are the most common reason verification and recovery claims get rejected."],
+      ["D4","Page details are correct","Category, phone, website, address and business hours. Page name matches the brand."],
+      ["D5","Meta Verified for Business considered","Optional paid subscription. Gives faster access to human support, which helps if access is ever lost."]
+    ],
+    E: [
+      ["E1","Facebook Page has no restrictions or open violations","Page → Account status / Page quality. Note any removed content or warnings."],
+      ["E2","Instagram account has no restrictions","Instagram → Settings → Account status."],
+      ["E3","Ad accounts are active, not restricted or disabled","Account Quality and Ads Manager. Note any rejected ads and the reason."],
+      ["E4","Admins’ advertising access is not restricted","A restricted personal profile blocks ad management even if the ad account is fine."],
+      ["E5","Payment method is valid and belongs to the client","Not an agency or ex-employee card. No unpaid balance. Spending limit set if wanted."],
+      ["E6","WhatsApp display name approved, number connected","WhatsApp Manager → Phone numbers."],
+      ["E7","WhatsApp quality rating and messaging limit","Record rating (green / yellow / red) and current limit tier. Yellow or red needs a template and opt-in review."],
+      ["E8","WhatsApp billing set up on the WhatsApp account","Valid payment method, no failed charges."],
+      ["E9","Pixel / dataset receiving events and owned by the client","Events Manager. Shared with the right ad accounts. No errors on key events."],
+      ["E10","Catalog (if used) has no rejected items","Commerce Manager → Catalog → Issues."]
+    ],
+    F: [
+      ["F1","Asset IDs recorded (Section A)","Page ID, Business Portfolio ID, ad account and WhatsApp IDs, URLs."],
+      ["F2","Find the current admin","Page transparency section; ask about former staff, past agencies, the web developer, family members. Search company mailboxes for old emails from facebookmail.com showing role invitations."],
+      ["F3","Ask the admin to re-add the client, or send a request","From the client’s own portfolio: Business Settings → Accounts → Pages → request access. Any active admin gets the request."],
+      ["F4","Prepare the claimant’s profile","Owner or authorised representative: real name, 2FA on, not restricted. The claim must come from them, not from Aligned."],
+      ["F5","Collect documents","See the document list below. Names and addresses must match exactly across all documents."],
+      ["F6","Submit the claim through Meta support","Page managed by someone who can’t be reached, or an admin dispute for a portfolio. Include IDs and a short explanation."],
+      ["F7","Follow up until resolved","Tickets are often closed automatically. Reopen, log every ticket below, and escalate through ad-account or Meta Verified support if available."],
+      ["F8","Lock down once access is back","Run Sections B and C in full."]
+    ],
+    R: [
+      ["R1","Government ID of the claimant","Name must match the Facebook profile submitting the claim."],
+      ["R2","Commercial registration","Showing the legal business name."],
+      ["R3","Utility bill or official document","Business name and address, recent."],
+      ["R4","Company-domain email for the claimant","Ideally on a domain verified in the portfolio."],
+      ["R5","Proof the claimant is authorised","Owner, or a signed authorisation letter on company letterhead."],
+      ["R6","Short statement about the former admin","Who they were and when they left, e.g. “left the company in March 2024”."]
+    ]
+  };
+  var OPTS = {
+    std: [["ok","OK"],["fix","Fix"],["na","N/A"]],
+    F: [["done","Done"],["na","N/A"]],
+    R: [["have","Have"],["missing","Missing"]]
+  };
+  var ASSETS = ["Business Portfolio","Facebook Page","Instagram account","Ad account(s)","WhatsApp account","WhatsApp number(s)","Pixel / dataset","Verified domain","Product catalog","Other"];
+  var TITLES = {}; Object.keys(CHECKS).forEach(function (k) { CHECKS[k].forEach(function (c) { TITLES[c[0]] = c[1]; }); });
+  var KEY = "aligned-meta-health-v1";
+  var S = { meta: {}, assets: {}, res: {}, notes: {}, plan: {}, tickets: {}, extra: {} };
+
+  function load() { try { var r = localStorage.getItem(KEY); if (r) { var o = JSON.parse(r); for (var k in S) if (o[k]) S[k] = o[k]; } } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function el(t, a, h) { var e = document.createElement(t); if (a) for (var k in a) e.setAttribute(k, a[k]); if (h != null) e.innerHTML = h; return e; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var $ = function (id) { return document.getElementById(id); };
+
+  // meta fields
+  document.querySelectorAll("[data-meta]").forEach(function (i) {
+    i.addEventListener("input", function () { S.meta[i.dataset.meta] = i.value; save(); });
+  });
+
+  function renderAssets() {
+    var tb = $("assets"); tb.innerHTML = "";
+    ASSETS.forEach(function (name, i) {
+      var tr = el("tr"); tr.appendChild(el("td", { "class": "asset" }, esc(name)));
+      ["name", "id", "owner"].forEach(function (f) {
+        var td = el("td"), inp = el("input", { type: "text", "aria-label": name + " " + f, id: "a_" + i + "_" + f });
+        inp.addEventListener("input", function () { (S.assets[i] = S.assets[i] || {})[f] = inp.value; save(); });
+        td.appendChild(inp); tr.appendChild(td);
+      });
+      var td = el("td"), sel = el("select", { "aria-label": name + " full control", id: "a_" + i + "_ctl" });
+      [["", "—"], ["yes", "Yes"], ["no", "No"], ["na", "N/A"]].forEach(function (o) { sel.appendChild(el("option", { value: o[0] }, o[1])); });
+      sel.addEventListener("change", function () { (S.assets[i] = S.assets[i] || {}).ctl = sel.value; save(); });
+      td.appendChild(sel); tr.appendChild(td); tb.appendChild(tr);
+    });
+  }
+
+  function renderChecks(sec, host, kind) {
+    var box = $(host); box.innerHTML = "";
+    CHECKS[sec].forEach(function (c) {
+      var id = c[0], opts = OPTS[kind];
+      var d = el("div", { "class": "check", id: "chk-" + id });
+      d.appendChild(el("div", { "class": "id" }, id));
+      var mid = el("div"); mid.appendChild(el("h3", null, esc(c[1]))); mid.appendChild(el("p", null, esc(c[2]))); d.appendChild(mid);
+      var seg = el("div", { "class": "seg", role: "radiogroup", "aria-label": id + " result" });
+      opts.forEach(function (o) {
+        var rid = "r_" + id + "_" + o[0];
+        var inp = el("input", { type: "radio", name: "r_" + id, id: rid, value: o[0] });
+        var lab = el("label", { "class": o[0], "for": rid }, o[1]);
+        inp.addEventListener("change", function () { S.res[id] = o[0]; save(); refresh(); });
+        seg.appendChild(inp); seg.appendChild(lab);
+      });
+      d.appendChild(seg);
+      var ta = el("textarea", { rows: "1", placeholder: "Notes", "aria-label": id + " notes", id: "n_" + id });
+      ta.addEventListener("input", function () { S.notes[id] = ta.value; save(); });
+      d.appendChild(ta);
+      box.appendChild(d);
+    });
+  }
+
+  function renderTickets() {
+    var tb = $("tickets"); tb.innerHTML = "";
+    for (var i = 0; i < 6; i++) (function (i) {
+      var tr = el("tr");
+      ["date", "channel", "case", "outcome"].forEach(function (f) {
+        var td = el("td"), inp = el("input", { type: f === "date" ? "date" : "text", id: "t_" + i + "_" + f, "aria-label": "Ticket " + (i + 1) + " " + f });
+        inp.addEventListener("input", function () { (S.tickets[i] = S.tickets[i] || {})[f] = inp.value; save(); });
+        td.appendChild(inp); tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    })(i);
+  }
+
+  function restore() {
+    document.querySelectorAll("[data-meta]").forEach(function (i) { i.value = S.meta[i.dataset.meta] || ""; });
+    if (!S.meta.date) { var d = new Date(); S.meta.date = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); $("m_date").value = S.meta.date; }
+    ASSETS.forEach(function (n, i) { var a = S.assets[i] || {};
+      $("a_" + i + "_name").value = a.name || ""; $("a_" + i + "_id").value = a.id || ""; $("a_" + i + "_owner").value = a.owner || ""; $("a_" + i + "_ctl").value = a.ctl || ""; });
+    Object.keys(S.res).forEach(function (id) { var r = $("r_" + id + "_" + S.res[id]); if (r) r.checked = true; });
+    Object.keys(S.notes).forEach(function (id) { var t = $("n_" + id); if (t) t.value = S.notes[id]; });
+    for (var i = 0; i < 6; i++) { var t = S.tickets[i] || {}; ["date", "channel", "case", "outcome"].forEach(function (f) { $("t_" + i + "_" + f).value = t[f] || ""; }); }
+  }
+
+  var PLAN_IDS = [];
+  function renderPlan() {
+    var tb = $("plan"), active = document.activeElement && document.activeElement.id;
+    var fixes = [];
+    ["B", "C", "D", "E"].forEach(function (s) { CHECKS[s].forEach(function (c) { if (S.res[c[0]] === "fix") fixes.push(c[0]); }); });
+    CHECKS.R.forEach(function (c) { if (S.res[c[0]] === "missing") fixes.push(c[0]); });
+    var key = fixes.join(",");
+    if (key !== PLAN_IDS.join(",") || !tb.children.length) {
+      PLAN_IDS = fixes; tb.innerHTML = "";
+      if (!fixes.length) tb.appendChild(el("tr", null, '<td colspan="4" class="empty">No Fix items yet. Checks marked Fix, and recovery documents marked Missing, appear here.</td>'));
+      fixes.forEach(function (id) { tb.appendChild(planRow(id, id, TITLES[id])); });
+      for (var x = 0; x < 3; x++) tb.appendChild(planRow("x" + x, "", ""));
+    }
+  }
+  function planRow(key, label, title) {
+    var p = S.plan[key] || {}, tr = el("tr");
+    tr.appendChild(el("td", { "class": "asset" }, esc(label || "—")));
+    var td = el("td"), ta = el("textarea", { rows: "1", id: "p_" + key + "_a", "aria-label": "Action for " + (label || "extra row") });
+    ta.value = p.action != null ? p.action : title ? "Resolve: " + title : ""; if (p.action == null && title) { (S.plan[key] = S.plan[key] || {}).action = ta.value; }
+    ta.addEventListener("input", function () { (S.plan[key] = S.plan[key] || {}).action = ta.value; save(); });
+    td.appendChild(ta); tr.appendChild(td);
+    var td2 = el("td"), sel = el("select", { id: "p_" + key + "_o", "aria-label": "Owner" });
+    [["", "—"], ["Client", "Client"], ["Aligned", "Aligned"]].forEach(function (o) { sel.appendChild(el("option", { value: o[0] }, o[1])); });
+    sel.value = p.owner || ""; sel.addEventListener("change", function () { (S.plan[key] = S.plan[key] || {}).owner = sel.value; save(); });
+    td2.appendChild(sel); tr.appendChild(td2);
+    var td3 = el("td"), dt = el("input", { type: "date", id: "p_" + key + "_d", "aria-label": "Due date" });
+    dt.value = p.due || ""; dt.addEventListener("input", function () { (S.plan[key] = S.plan[key] || {}).due = dt.value; save(); });
+    td3.appendChild(dt); tr.appendChild(td3);
+    return tr;
+  }
+
+  function refresh() {
+    var ok = 0, fix = 0, na = 0, total = 0;
+    ["B", "C", "D", "E"].forEach(function (s) { CHECKS[s].forEach(function (c) {
+      total++; var r = S.res[c[0]]; if (r === "ok") ok++; else if (r === "fix") fix++; else if (r === "na") na++;
+      var row = $("chk-" + c[0]); if (row) row.setAttribute("data-r", r || "");
+    }); });
+    ["F", "R"].forEach(function (s) { CHECKS[s].forEach(function (c) { var row = $("chk-" + c[0]); if (row) row.setAttribute("data-r", S.res[c[0]] === "missing" ? "fix" : ""); }); });
+    $("cOk").textContent = ok; $("cFix").textContent = fix; $("cNa").textContent = na;
+    $("cLeft").textContent = (total - ok - fix - na) + " left";
+    $("prog").style.width = Math.round((ok + fix + na) / total * 100) + "%";
+    $("callB").innerHTML = S.res.B1 === "fix"
+      ? '<div class="callout"><strong>Nobody inside the business has full control of an asset.</strong><p>Go to <a href="#F">Section F, access recovery</a> before anything else. Record every asset ID in <a href="#A">Section A</a> first.</p></div>' : "";
+    renderPlan();
+  }
+
+  function summary() {
+    var m = S.meta, L = [];
+    L.push("META ACCESS RECOVERY & ACCOUNT HEALTH");
+    L.push("Client: " + (m.client || "") + "   Date: " + (m.date || "") + "   Next review: " + (m.next || ""));
+    L.push("Contact: " + (m.contact || "") + " · " + (m.phone || "") + "   Checked by: " + (m.by || ""));
+    L.push("", "ASSETS");
+    ASSETS.forEach(function (n, i) { var a = S.assets[i] || {}; if (a.name || a.id || a.owner || a.ctl) L.push("- " + n + ": " + (a.name || "") + " | ID " + (a.id || "") + " | owner " + (a.owner || "") + " | full control: " + (a.ctl || "")); });
+    L.push("", "RESULTS");
+    ["B", "C", "D", "E"].forEach(function (s) { CHECKS[s].forEach(function (c) { var r = S.res[c[0]]; if (r) L.push(c[0] + " " + r.toUpperCase() + " · " + c[1] + (S.notes[c[0]] ? " — " + S.notes[c[0]] : "")); }); });
+    L.push("", "ACTION PLAN");
+    PLAN_IDS.concat(["x0", "x1", "x2"]).forEach(function (k) { var p = S.plan[k]; if (p && p.action) L.push((k[0] === "x" ? "-" : k) + " · " + p.action + " · " + (p.owner || "unassigned") + " · due " + (p.due || "TBD")); });
+    return L.join("\n");
+  }
+  function say(t) { $("status").textContent = t; setTimeout(function () { $("status").textContent = ""; }, 4000); }
+  $("copy").addEventListener("click", function () {
+    var t = summary();
+    function fallback() { var ta = el("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} ta.remove(); say(ok ? "Summary copied." : "Copy was blocked. Select the page text instead."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { say("Summary copied."); }, fallback); else fallback();
+  });
+  var armed = false;
+  $("reset").addEventListener("click", function () {
+    var b = $("reset");
+    if (!armed) { armed = true; b.textContent = "Click again to clear everything"; setTimeout(function () { armed = false; b.textContent = "Start a new client"; }, 4000); return; }
+    S = { meta: {}, assets: {}, res: {}, notes: {}, plan: {}, tickets: {}, extra: {} }; save(); location.reload();
+  });
+
+  load();
+  renderAssets();
+  renderChecks("B", "listB", "std"); renderChecks("C", "listC", "std"); renderChecks("D", "listD", "std"); renderChecks("E", "listE", "std");
+  renderChecks("F", "listF", "F"); renderChecks("R", "listR", "R");
+  renderTickets(); restore(); refresh();
+})();
+</script>
