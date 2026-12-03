@@ -61,11 +61,11 @@ Pushes to `main` run the tests, rsync `index.html`, `package.json` and `server/`
 
    | Secret | Value |
    |---|---|
-   | `SSH_HOST` | server address |
+   | `SSH_HOST` | `188.114.97.12` |
    | `SSH_USER` | `deploy` |
    | `SSH_KEY` | contents of the private `deploy_key` |
-   | `SSH_KNOWN_HOSTS` | output of `ssh-keyscan -p 22 your.server` |
-   | `SSH_PORT` | optional, default 22 |
+   | `SSH_KNOWN_HOSTS` | output of `ssh-keyscan -p 269 188.114.97.12` |
+   | `SSH_PORT` | `269` |
    | `DEPLOY_PATH` | `/opt/aligned-checklist` |
 
 5. Push to `main`, or run the workflow by hand from the Actions tab. Delete `deploy_key` from your machine afterwards.
