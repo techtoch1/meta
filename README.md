@@ -43,3 +43,31 @@ The scan only pre-marks checks that are still blank and writes a "Meta scan:" no
 - The scan only runs for portfolios the logged-in person can see.
 - The client logs in themselves. Aligned never handles passwords.
 - Field and edge names follow the Graph API as of v21.0. Verify against a real portfolio before relying on them; edges that fail are listed in the scan result and leave their checks unmarked.
+
+## Deploy from GitHub to an SSH server
+
+Pushes to `main` run the tests, rsync `index.html`, `package.json` and `server/` to the server, and restart the service. `index.html` is committed, so run `npm run build` and commit before pushing template changes.
+
+1. **Server (once):** install Node 22, rsync and curl. Generate a key pair for GitHub: `ssh-keygen -t ed25519 -f deploy_key -N ""`. Copy `deploy/` to the server and run `sudo bash setup.sh "$(cat deploy_key.pub)"`.
+2. **Server env:** edit `/etc/aligned-checklist.env`:
+   ```
+   META_APP_ID=...
+   META_APP_SECRET=...
+   BASE_URL=https://checklist.example.com
+   PORT=3000
+   ```
+3. **HTTPS:** put a reverse proxy in front, e.g. Caddy with `deploy/Caddyfile` (certificates are automatic). Meta requires HTTPS for the OAuth redirect.
+4. **GitHub secrets** (repo Settings, Secrets and variables, Actions):
+
+   | Secret | Value |
+   |---|---|
+   | `SSH_HOST` | server address |
+   | `SSH_USER` | `deploy` |
+   | `SSH_KEY` | contents of the private `deploy_key` |
+   | `SSH_KNOWN_HOSTS` | output of `ssh-keyscan -p 22 your.server` |
+   | `SSH_PORT` | optional, default 22 |
+   | `DEPLOY_PATH` | `/opt/aligned-checklist` |
+
+5. Push to `main`, or run the workflow by hand from the Actions tab. Delete `deploy_key` from your machine afterwards.
+
+Logs on the server: `journalctl -u aligned-checklist -f`.

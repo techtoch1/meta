@@ -1,0 +1,17 @@
+[Unit]
+Description=Aligned Meta access checklist
+After=network.target
+
+[Service]
+User=deploy
+WorkingDirectory=/opt/aligned-checklist
+EnvironmentFile=/etc/aligned-checklist.env
+ExecStart=/usr/bin/node server/server.js
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
