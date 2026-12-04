@@ -54,7 +54,7 @@ Pushes to `main` run the tests, rsync `index.html`, `package.json` and `server/`
    META_APP_ID=...
    META_APP_SECRET=...
    BASE_URL=https://checklist.example.com
-   PORT=3000
+   PORT=3217   (pick a port no other app uses)
    ```
 3. **HTTPS:** put a reverse proxy in front, e.g. Caddy with `deploy/Caddyfile` (certificates are automatic). Meta requires HTTPS for the OAuth redirect.
 4. **GitHub secrets** (repo Settings, Secrets and variables, Actions):
@@ -66,6 +66,7 @@ Pushes to `main` run the tests, rsync `index.html`, `package.json` and `server/`
    | `SSH_KEY` | contents of the private `deploy_key` |
    | `SSH_KNOWN_HOSTS` | output of `ssh-keyscan -p 269 188.114.97.12` |
    | `SSH_PORT` | `269` |
+   | `APP_PORT` | a free port on the server, e.g. `3217` (must match `PORT` in the env file) |
    | `DEPLOY_PATH` | `/opt/aligned-checklist` |
 
 5. Push to `main`, or run the workflow by hand from the Actions tab. Delete `deploy_key` from your machine afterwards.

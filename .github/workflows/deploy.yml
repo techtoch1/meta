@@ -35,4 +35,4 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_deploy -p ${{ secrets.SSH_PORT || 22 }} \
             "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "sudo systemctl restart aligned-checklist && sleep 2 && curl -fsS http://127.0.0.1:3000/api/status"
+            "sudo systemctl restart aligned-checklist && sleep 2 && curl -fsS http://127.0.0.1:${{ secrets.APP_PORT || 3000 }}/api/status"
