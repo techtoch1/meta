@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=18" },
-  "scripts": { "build": "python3 build.py", "start": "node server/server.js" }
+  "scripts": { "build": "python3 build.py", "start": "node --no-warnings server/server.js", "test": "node --no-warnings --test test/*.test.js" }
 }
