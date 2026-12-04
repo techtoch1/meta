@@ -157,6 +157,8 @@
     ["Has Meta verified the business?", "Verification unlocks higher limits and WhatsApp business tools."], ["Is the contact email on the business account a company email?", "Not a personal Gmail or a former employee’s mailbox."]
   ];
 
+  if (window.__REPORT) { window.PortalDefs = { ACCESS: ACCESS, VERIFY: VERIFY, WA: WA, DNS: DNS, QUAL: QUAL, TRACKS: TRACKS, HEALTH: HEALTH, PROC: PROC, WHO: WHO }; return; } // the PDF report reuses these definitions
+
   /* ---------- login ---------- */
   function showLogin(msg) {
     root.innerHTML = '<div class="login"><div class="brand"><img src="/assets/logo-blue.svg" alt="ALIGNED"><img class="ghost" src="/assets/logo-blue.svg" alt=""><div><h2>Every client’s Meta access, in one place.</h2><p>Track who controls each Page, what’s missing for verification, and what to do next.</p></div></div>' +
@@ -232,7 +234,7 @@
   function headChips() { var o = []; if (has("access")) o.push(chip(ACCESS, (cur.data.access || {}).status || "none")); if (has("verify")) o.push(chip(VERIFY, (cur.data.verify || {}).status || "not_started")); if (has("whatsapp")) o.push(chip(WA, (cur.data.whatsapp || {}).status || "not_started")); if (has("wname")) o.push(chip(DNS, (cur.data.wname || {}).status || "none")); return o.length ? o.join(" ") : '<span class="chip warn">Procedure not chosen</span>'; }
   function paintClient(tab, keep) {
     var c = cur.client, tl = tabList(); if (!tl.some(function (x) { return x[0] === tab; })) tab = "overview"; curTab = tab; var sy = window.scrollY;
-    var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions" id="chips">' + headChips() + "</div></div>" +
+    var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions"><a class="btn plain sm" href="/report/' + c.id + '" target="_blank" rel="noopener">Export PDF</a><span id="chips" class="chips">' + headChips() + "</span></div></div>" +
       '<div class="tabs" role="tablist">' + tl.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab" class="cp">' + T[tab]() + "</div>";
     root.innerHTML = shell("clients", inner); document.querySelectorAll(".pbar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); window.scrollTo(0, keep ? sy : 0);
   }

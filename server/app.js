@@ -262,7 +262,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose what this client needs: access recovery, verification, both, or a health check.");
       const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
         .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs));
-      log(r.lastInsertRowid, me.id, "event", "Client created for " + procs.map((x) => TRACK_NAME[x].toLowerCase()).join(" and "));
+      log(r.lastInsertRowid, me.id, "event", "Client created for: " + procs.map((x) => TRACK_NAME[x]).join(", "));
       return json(201, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(r.lastInsertRowid)) });
     }
     if ((m = p.match(/^\/api\/clients\/(\d+)(?:\/(data\/(\w+)|notes|files|share))?$/))) {
@@ -364,8 +364,9 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       if (p.startsWith("/api/")) return await api(req, res, url);
       if (p === "/") return file(res, "public/portal.html", { "Content-Security-Policy": PORTAL_CSP, "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
       if (/^\/c\/[\w-]+$/.test(p)) return file(res, "public/client.html", { "Content-Security-Policy": PORTAL_CSP, "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });
+      if (/^\/report\/\d+$/.test(p)) return file(res, "public/report.html", { "Content-Security-Policy": PORTAL_CSP, "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });
       if (p === "/guide") return file(res, "guide.html", { "X-Frame-Options": "DENY" });
-      if (/^\/((portal|client)\.(js|css)|namecheck\.js)$/.test(p)) return file(res, "public" + p, { "Cache-Control": "no-cache" });
+      if (/^\/((portal|client|report)\.(js|css)|report-boot\.js|namecheck\.js)$/.test(p)) return file(res, "public" + p, { "Cache-Control": "no-cache" });
       if (/^\/assets\/[\w-]+\.svg$/.test(p)) return file(res, "public" + p, { "Cache-Control": "public, max-age=86400" });
       res.writeHead(404, { "Content-Type": "text/plain" }); res.end("Not found");
     } catch (e) {

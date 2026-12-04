@@ -129,6 +129,8 @@ test("static pages and security headers", async () => {
   const r = await fetch(base + "/"); assert.equal(r.status, 200);
   assert.match(r.headers.get("content-security-policy") || "", /script-src 'self'/);
   assert.equal((await fetch(base + "/guide")).status, 200);
+  const rep = await fetch(base + "/report/1"); assert.equal(rep.status, 200); assert.match(rep.headers.get("content-security-policy") || "", /script-src 'self'/);
+  for (const f of ["report.js", "report.css", "report-boot.js", "namecheck.js"]) assert.equal((await fetch(base + "/" + f)).status, 200);
   assert.equal((await fetch(base + "/..%2fserver%2fapp.js")).status, 404);
   assert.equal((await fetch(base + "/server/app.js")).status, 404);
   stop(server);
