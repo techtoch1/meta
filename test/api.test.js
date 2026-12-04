@@ -253,3 +253,28 @@ test("whatsapp name verification procedure is separate and limited", async () =>
   const v = (await pub(base, sh.token, "GET", "")).json; assert.equal(v.wname.display, "Name Company"); assert.equal(v.wname.status, "review"); assert.equal(v.wname.docs.nproof, "have");
   assert.equal((await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id).wname_status, "review");
 });
+
+test("clients can be assigned to team members", async () => {
+  const { server, base } = await boot();
+  const admin = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const amal = (await call(base, "POST", "/api/users", { email: "amal@x.com", name: "Amal", role: "member", password: "longenough-1" }, admin)).json.user;
+  const mem = (await call(base, "POST", "/api/login", { email: "amal@x.com", password: "longenough-1" })).cookie;
+  // members can see who they can assign to
+  const team = (await call(base, "GET", "/api/team", null, mem)).json.users; assert.deepEqual(team.map((u) => u.name).sort(), ["Amal", "Boss"]);
+  assert.equal((await call(base, "GET", "/api/team", null)).status, 401);
+  // the creator owns a new client by default; an owner can be chosen; nobody is allowed too
+  const mine = (await call(base, "POST", "/api/clients", { name: "Default Co", procedures: ["verify"] }, mem)).json.client; assert.equal(mine.assigned_to, amal.id); assert.equal(mine.assigned_name, "Amal");
+  const given = (await call(base, "POST", "/api/clients", { name: "Given Co", procedures: ["verify"], assigned_to: amal.id }, admin)).json.client; assert.equal(given.assigned_name, "Amal");
+  const none = (await call(base, "POST", "/api/clients", { name: "Nobody Co", procedures: ["verify"], assigned_to: null }, admin)).json.client; assert.equal(none.assigned_to, null);
+  assert.equal((await call(base, "POST", "/api/clients", { name: "Bad Co", procedures: ["verify"], assigned_to: 9999 }, admin)).status, 400);
+  // reassigning is logged; unassigning too
+  const re = await call(base, "PATCH", `/api/clients/${none.id}`, { assigned_to: amal.id }, mem); assert.equal(re.json.client.assigned_name, "Amal");
+  await call(base, "PATCH", `/api/clients/${none.id}`, { assigned_to: null }, admin);
+  const acts = (await call(base, "GET", `/api/clients/${none.id}`, null, admin)).json.activity.map((a) => a.text);
+  assert.ok(acts.includes("Assigned to Amal")); assert.ok(acts.includes("Unassigned"));
+  // a deactivated member can't be assigned new work, and existing assignments show they are inactive
+  await call(base, "PATCH", `/api/users/${amal.id}`, { active: false }, admin);
+  assert.equal((await call(base, "PATCH", `/api/clients/${none.id}`, { assigned_to: amal.id }, admin)).status, 400);
+  const row = (await call(base, "GET", "/api/clients", null, admin)).json.clients.find((x) => x.id === given.id); assert.equal(row.assigned_active, false);
+  assert.deepEqual((await call(base, "GET", "/api/team", null, admin)).json.users.map((u) => u.name), ["Boss"]);
+});

@@ -29,6 +29,10 @@ Server (one time): `deploy/setup.sh`, then `PORT=<free port>` in `/etc/aligned-c
 
 Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wal` and `-shm` files while running) and the `uploads/` folder with client documents. Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
 
+## Assigning clients to team members
+
+Every client has an owner. A new client is assigned to the person who creates it, and the **New client** form has an **Assigned to** dropdown. On a client's Overview, the **Assigned to** bar changes the owner (or **Assign to me**), and each change is recorded in the Activity history. The client list has an **Assigned to** column, a filter (**Everyone**, **Assigned to me**, **Unassigned**, or a person), and an **Assigned to me** count. The Team page shows how many clients each person owns. Any signed-in team member can assign a client to any active member. If someone is deactivated their clients stay assigned to them and are flagged **Inactive** so they can be reassigned. Assignment organises the work; it does not hide clients, and every member can still open every client. There are no email or push notifications.
+
 ## Choosing the procedures
 
 Every client is created with one or more procedures, each a card you can tick independently: **Access recovery**, **Verification**, **WhatsApp API**, **WhatsApp name verification** and **Health check**. Most clients need just one. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedures and can be filtered by procedure. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept.

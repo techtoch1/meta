@@ -78,11 +78,16 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
   }
   const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, active: !!u.active, last_login: u.last_login, created_at: u.created_at });
 
+  function assignee(c) { const u = c.assigned_to ? q("SELECT name, active FROM users WHERE id = ?").get(c.assigned_to) : null; return u ? { name: u.name, active: !!u.active } : { name: "", active: true }; }
+  function pickAssignee(v, me) { // undefined -> the person creating; null -> nobody; otherwise an active team member
+    if (v === undefined) return me.id; if (v === null || v === "") return null;
+    const id = Number(v); if (!Number.isInteger(id) || !q("SELECT 1 FROM users WHERE id = ? AND active = 1").get(id)) throw bad("Choose an active team member."); return id;
+  }
   function clientRow(c) {
     const data = JSON.parse(c.data || "{}");
     const answers = (data.health && data.health.answers) || {};
     return {
-      id: c.id, procedures: parseProcs(c), name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, email: c.email, country: c.country,
+      id: c.id, procedures: parseProcs(c), assigned_to: c.assigned_to || null, assigned_name: assignee(c).name, assigned_active: assignee(c).active, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, email: c.email, country: c.country,
       review_date: c.review_date, notes: c.notes, archived: !!c.archived, created_at: c.created_at, updated_at: c.updated_at,
       access_status: (data.access && data.access.status) || "none", whatsapp_status: (data.whatsapp && data.whatsapp.status) || "not_started", wa_name_status: (data.whatsapp && data.whatsapp.dnstatus) || "none", wname_status: (data.wname && data.wname.status) || "none", verify_status: (data.verify && data.verify.status) || "not_started",
       client_update: !!(data.client && data.client.submitted && (!data.client.acked || data.client.acked < data.client.submitted)), share_active: !!(c.share_token && (!c.share_expires || c.share_expires > now())),
@@ -229,6 +234,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       return json(200, { ok: true });
     }
 
+    if (p === "/api/team" && method === "GET") return json(200, { users: q("SELECT id, name FROM users WHERE active = 1 ORDER BY name").all() });
     /* team */
     if (p === "/api/users" && method === "GET") { admin(); return json(200, { users: q("SELECT * FROM users ORDER BY name").all().map(publicUser) }); }
     if (p === "/api/users" && method === "POST") {
@@ -260,9 +266,10 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     if (p === "/api/clients" && method === "POST") {
       const b = await body(req), name = str(b.name, 200); if (!name) throw bad("Enter the client’s business name.");
       const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose what this client needs: access recovery, verification, both, or a health check.");
-      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs));
-      log(r.lastInsertRowid, me.id, "event", "Client created for: " + procs.map((x) => TRACK_NAME[x]).join(", "));
+      const owner = pickAssignee(b.assigned_to, me);
+      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures,assigned_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs), owner);
+      log(r.lastInsertRowid, me.id, "event", "Client created for: " + procs.map((x) => TRACK_NAME[x]).join(", ") + (owner ? ". Assigned to " + q("SELECT name FROM users WHERE id = ?").get(owner).name : ""));
       return json(201, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(r.lastInsertRowid)) });
     }
     if ((m = p.match(/^\/api\/clients\/(\d+)(?:\/(data\/(\w+)|notes|files|share))?$/))) {
@@ -299,6 +306,10 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
         const name = f("name", 200); if (!name) throw bad("The business name can’t be empty.");
         q("UPDATE clients SET name=?,contact_name=?,contact_role=?,phone=?,email=?,country=?,review_date=?,notes=?,archived=?,updated_at=? WHERE id=?")
           .run(name, f("contact_name", 200), f("contact_role", 200), f("phone", 100), f("email", 200), f("country", 100), f("review_date", 10), f("notes", 5000), b.archived === undefined ? c.archived : b.archived ? 1 : 0, now(), id);
+        if (b.assigned_to !== undefined) {
+          const owner = pickAssignee(b.assigned_to, me);
+          if (owner !== (c.assigned_to || null)) { q("UPDATE clients SET assigned_to = ? WHERE id = ?").run(owner, id); log(id, me.id, "event", owner ? "Assigned to " + q("SELECT name FROM users WHERE id = ?").get(owner).name : "Unassigned"); }
+        }
         if (b.procedures !== undefined) {
           const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose at least one procedure.");
           if (JSON.stringify(procs) !== JSON.stringify(parseProcs(c))) { q("UPDATE clients SET procedures = ? WHERE id = ?").run(JSON.stringify(procs), id); log(id, me.id, "event", "Procedures set to: " + procs.map((x) => TRACK_NAME[x]).join(", ")); }

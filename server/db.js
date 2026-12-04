@@ -37,6 +37,7 @@ export function openDb(file) {
   const addCol = (table, col, def) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); };
   addCol("files", "by_client", "INTEGER NOT NULL DEFAULT 0");
   addCol("clients", "procedures", "TEXT");
+  addCol("clients", "assigned_to", "INTEGER");
   addCol("clients", "share_token", "TEXT"); addCol("clients", "share_expires", "TEXT"); addCol("clients", "share_tracks", "TEXT"); addCol("clients", "share_seen", "TEXT");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS clients_share ON clients(share_token) WHERE share_token IS NOT NULL");
   // Existing clients get the procedures they already use (inferred once from their data).
