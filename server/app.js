@@ -18,6 +18,7 @@ const DOC_LABEL = { id: "ID", reg: "Commercial registration", bill: "Utility bil
 const TRACKS = ["access", "verify", "health"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 const now = () => new Date().toISOString();
+const VERSION = crypto.createHash("sha1").update(["portal.js", "portal.css", "client.js", "client.css"].map((f) => { try { return fs.readFileSync(path.join(root, "public", f)); } catch { return ""; } }).join("|")).digest("hex").slice(0, 12);
 const str = (v, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -337,6 +338,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost"), p = url.pathname;
+      res.setHeader("X-App-Version", VERSION);
       if (p.startsWith("/api/")) return await api(req, res, url);
       if (p === "/") return file(res, "public/portal.html", { "Content-Security-Policy": PORTAL_CSP, "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
       if (/^\/c\/[\w-]+$/.test(p)) return file(res, "public/client.html", { "Content-Security-Policy": PORTAL_CSP, "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });

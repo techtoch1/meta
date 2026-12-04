@@ -7,9 +7,11 @@
   function toast(t) { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2800); }
   function ago(iso) { if (!iso) return ""; var s = (Date.now() - Date.parse(iso)) / 1000; if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
   function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+  var appVer = null;
+  function checkVer(r) { var v = r.headers.get("X-App-Version"); if (!v) return; if (appVer === null) appVer = v; else if (v !== appVer && !Object.keys(pending).length) location.reload(); }
   function api(method, path, body, raw) {
     return fetch("/api/public/" + token + path, { method: method, headers: raw ? { "X-Requested-With": "aligned", "Content-Type": "application/octet-stream" } : { "X-Requested-With": "aligned", "Content-Type": "application/json" }, body: raw || (body ? JSON.stringify(body) : undefined) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || "Something went wrong."); e.status = r.status; throw e; } return j; }); });
+      .then(function (r) { checkVer(r); return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || "Something went wrong."); e.status = r.status; throw e; } return j; }); });
   }
   function get(path) { return path.split(".").reduce(function (a, p) { return a == null ? undefined : a[p]; }, D); }
   function setLocal(path, v) { var ps = path.split("."), x = D; for (var i = 0; i < ps.length - 1; i++) { if (x[ps[i]] == null) x[ps[i]] = {}; x = x[ps[i]]; } x[ps[ps.length - 1]] = v; }

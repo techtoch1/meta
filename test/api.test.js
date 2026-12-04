@@ -187,3 +187,9 @@ test("client links: create, public view, whitelist, uploads, submit, expiry, rev
   // the page itself is served for any token, with no-referrer
   const pg = await fetch(`${base}/c/${sh3.token}`); assert.equal(pg.status, 200); assert.equal(pg.headers.get("referrer-policy"), "no-referrer");
 });
+
+test("every response carries an app version so open pages can reload after a deploy", async () => {
+  const { server, base } = await boot();
+  const a = await fetch(base + "/"), b = await fetch(base + "/api/me");
+  assert.match(a.headers.get("x-app-version") || "", /^[0-9a-f]{12}$/); assert.equal(a.headers.get("x-app-version"), b.headers.get("x-app-version"));
+});

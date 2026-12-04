@@ -7,9 +7,11 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function ic(n, c) { return '<svg class="' + (c || "ic") + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
   function toast(t) { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.hidden = true; }, 2600); }
+  var appVer = null;
+  function checkVer(r) { var v = r.headers.get("X-App-Version"); if (!v) return; if (appVer === null) appVer = v; else if (v !== appVer) { if (!Object.keys(dirty).length) location.reload(); } }
   function api(method, path, body) {
     return fetch(path, { method: method, headers: { "Content-Type": "application/json", "X-Requested-With": "aligned" }, body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+      .then(function (r) { checkVer(r); return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401 && path !== "/api/login") { me = null; showLogin(); throw new Error("Please sign in."); }
         if (!r.ok) throw new Error(j.error || "Something went wrong."); return j; }); });
   }
