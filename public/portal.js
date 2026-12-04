@@ -436,7 +436,7 @@
     else if (act === "sharecopy") { copyText(shareUrl()); }
     else if (act === "copystep") {
       var go = function () { copyText(shareUrl(b.dataset.track + "-" + (Number(b.dataset.i) + 1))); };
-      if (cur.share) go(); else api("POST", "/api/clients/" + cur.client.id + "/share", { tracks: ["access", "verify", "health"], days: 30 }).then(function (r) { cur.share = r.share; go(); }).catch(fail);
+      if (cur.share) go(); else api("POST", "/api/clients/" + cur.client.id + "/share", { tracks: procs(), days: 30 }).then(function (r) { cur.share = r.share; go(); }).catch(fail);
     }
     else if (act === "ackclient") {
       var cl = Object.assign({}, cur.data.client || {}, { acked: new Date().toISOString() });
