@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meta Access Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one narrow left-aligned column, one decision per screen, big targets, colour-coded outcomes. */
+:root {
+  --poseidon: #187bcd; --charcoal: #333334; --adalyn: #b7daea; --sapphire: #013851; --tiara: #c3ced3;
+  --bg: #ffffff; --bg-subtle: #f3f8fb; --surface: #ffffff; --text: #333334; --muted: #5f6468;
+  --heading: #187bcd; --accent: #187bcd; --on-accent: #ffffff; --border: #c3ced3; --tint: #e8f2fa;
+  --ok: #0f7a4a; --ok-bg: #e3f3ea; --warn: #a35200; --warn-bg: #fdeed8; --bad: #b3261e; --bad-bg: #fbe5e3;
+  --font: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --logo-light: block; --logo-dark: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1c1d; --bg-subtle: #262627; --surface: #2b2b2c; --text: #eef1f2; --muted: #c3ced3;
+    --heading: #b7daea; --accent: #4a9ede; --on-accent: #0d1b24; --border: #4a4a4c; --tint: #1f3342;
+    --ok: #62d396; --ok-bg: #16352a; --warn: #ffb35c; --warn-bg: #3d2a12; --bad: #ff8f87; --bad-bg: #432220;
+    --logo-light: none; --logo-dark: block; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1c1d; --bg-subtle: #262627; --surface: #2b2b2c; --text: #eef1f2; --muted: #c3ced3;
+  --heading: #b7daea; --accent: #4a9ede; --on-accent: #0d1b24; --border: #4a4a4c; --tint: #1f3342;
+  --ok: #62d396; --ok-bg: #16352a; --warn: #ffb35c; --warn-bg: #3d2a12; --bad: #ff8f87; --bad-bg: #432220;
+  --logo-light: none; --logo-dark: block; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 18px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 80px; }
+.wrap { max-width: 760px; margin: 0 auto; }
+.logo-light { display: var(--logo-light); } .logo-dark { display: var(--logo-dark); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 28px; }
+.top img { height: 28px; width: auto; max-width: 60%; }
+.top a.home { font-size: 15px; color: var(--accent); text-decoration: none; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+.top a.home[hidden] { display: none; }
+.eyebrow { font-size: 13px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+h1 { font-size: clamp(30px, 6vw, 46px); line-height: 1.08; font-weight: 700; color: var(--heading); margin: 0 0 16px; text-wrap: balance; }
+h2 { font-size: 26px; line-height: 1.2; font-weight: 700; color: var(--heading); margin: 0 0 8px; text-wrap: balance; }
+h3 { font-size: 20px; line-height: 1.3; font-weight: 600; margin: 0; }
+p { margin: 0 0 16px; max-width: 62ch; }
+.lede { font-weight: 300; font-size: 21px; max-width: 54ch; }
+.rule { height: 1px; background: var(--text); position: relative; margin: 20px 0 28px; }
+.rule::after { content: ""; position: absolute; right: 0; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--poseidon); }
+main { padding-top: 40px; outline: none; }
+svg.i { width: 28px; height: 28px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.stack { display: grid; gap: 14px; }
+.card { display: grid; grid-template-columns: 56px minmax(0, 1fr) 24px; gap: 16px; align-items: center; text-align: left; width: 100%;
+  font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border); padding: 18px 20px; min-height: 84px; cursor: pointer; text-decoration: none; border-radius: 0; }
+.card:hover { border-color: var(--accent); background: var(--tint); }
+.card .ic { width: 56px; height: 56px; background: var(--tint); color: var(--accent); display: grid; place-items: center; }
+.card b { display: block; font-size: 21px; line-height: 1.25; }
+.card span.s { display: block; color: var(--muted); font-size: 16px; line-height: 1.4; margin-top: 2px; }
+.card .go { color: var(--accent); }
+.crumb { color: var(--muted); font-size: 15px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dots { display: flex; gap: 6px; } .dots i { width: 28px; height: 5px; background: var(--border); } .dots i.on { background: var(--accent); }
+.back { font: inherit; font-size: 16px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 10px 0; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+.help { border-left: 4px solid var(--accent); background: var(--tint); padding: 14px 18px; margin: 0 0 24px; font-size: 16px; }
+.help p:last-child { margin: 0; }
+details.help summary { cursor: pointer; font-weight: 600; }
+details.help[open] summary { margin-bottom: 8px; }
+
+.tone { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 18px; align-items: start; padding: 22px; margin-bottom: 28px; }
+.tone .ic { width: 64px; height: 64px; display: grid; place-items: center; background: var(--bg); }
+.tone .ic svg { width: 36px; height: 36px; }
+.tone h1 { font-size: clamp(26px, 5vw, 36px); color: inherit; margin: 0 0 8px; }
+.tone p { margin: 0; color: var(--text); }
+.tone.ok { background: var(--ok-bg); color: var(--ok); } .tone.warn { background: var(--warn-bg); color: var(--warn); } .tone.bad { background: var(--bad-bg); color: var(--bad); }
+.tone.info { background: var(--tint); color: var(--accent); } .tone.info .ic { color: var(--accent); }
+.tone.ok .ic { color: var(--ok); } .tone.warn .ic { color: var(--warn); } .tone.bad .ic { color: var(--bad); }
+
+.bar { height: 8px; background: var(--border); margin: 8px 0 24px; } .bar i { display: block; height: 100%; background: var(--poseidon); transition: width .25s; }
+.step { border: 2px solid var(--border); padding: 18px 20px; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 16px; margin-bottom: 12px; background: var(--surface); }
+.step.done { background: var(--ok-bg); border-color: transparent; }
+.step input[type=checkbox] { width: 28px; height: 28px; margin: 2px 0 0; accent-color: var(--poseidon); cursor: pointer; }
+.step h3 { grid-column: 2; font-size: 19px; }
+.step .d { grid-column: 2; color: var(--text); font-size: 17px; }
+.step .d p { margin: 8px 0 0; }
+.path { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.path span { background: var(--tint); border: 1px solid var(--border); padding: 4px 10px; font-size: 15px; font-weight: 600; }
+.path svg { width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 2; }
+.btn { font: inherit; font-size: 17px; font-weight: 600; padding: 14px 24px; min-height: 52px; border: 2px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; text-decoration: none; display: inline-flex; gap: 10px; align-items: center; border-radius: 0; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:hover { filter: brightness(1.08); }
+.stepbtn { grid-column: 2; margin-top: 12px; justify-self: start; min-height: 44px; padding: 10px 18px; font-size: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0; align-items: center; }
+.warnbox { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; background: var(--warn-bg); color: var(--text); border-left: 5px solid var(--warn); padding: 16px 18px; margin: 24px 0; }
+.warnbox svg { color: var(--warn); } .warnbox p { margin: 0; font-size: 17px; }
+.msg { background: var(--bg-subtle); border: 2px dashed var(--border); padding: 18px 20px; white-space: pre-wrap; font-size: 17px; margin: 0 0 12px; max-width: 62ch; }
+.docs { display: grid; gap: 10px; margin: 0 0 24px; }
+.doc { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; border: 2px solid var(--border); padding: 12px 16px; background: var(--surface); }
+.doc svg { color: var(--accent); }
+.doc.have { background: var(--ok-bg); border-color: transparent; }
+.doc p { margin: 0; font-size: 17px; }
+.tog { font: inherit; font-size: 15px; font-weight: 600; padding: 8px 14px; min-height: 44px; border: 2px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; border-radius: 0; white-space: nowrap; }
+.doc.have .tog { background: var(--ok); color: #fff; border-color: var(--ok); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .doc.have .tog { color: #12231b; } }
+:root[data-theme="dark"] .doc.have .tog { color: #12231b; }
+
+.own { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 8px 0 28px; }
+.box { border: 3px solid var(--border); padding: 16px; position: relative; }
+.box.right { border-color: var(--ok); } .box.wrong { border-color: var(--bad); border-style: dashed; }
+.box h4 { margin: 0 0 4px; font-size: 16px; } .box.right h4 { color: var(--ok); } .box.wrong h4 { color: var(--bad); }
+.box small { display: block; color: var(--muted); font-size: 14px; margin-bottom: 12px; line-height: 1.4; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { display: flex; gap: 8px; align-items: center; background: var(--bg-subtle); padding: 8px 10px; font-size: 14px; font-weight: 600; }
+.tile svg { width: 22px; height: 22px; }
+.you { margin-top: 12px; font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.box.right .you { color: var(--ok); } .box.wrong .you { color: var(--bad); }
+
+.q { border: 2px solid var(--border); padding: 18px 20px; margin-bottom: 12px; background: var(--surface); }
+.q p { font-weight: 600; margin: 0 0 12px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 460px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { text-align: center; padding: 12px 8px; min-height: 48px; border: 2px solid var(--border); cursor: pointer; font-weight: 600; font-size: 16px; user-select: none; background: var(--surface); }
+.seg input:checked + label.y { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.seg input:checked + label.n { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.seg input:checked + label.u { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.seg input:focus-visible + label { outline: 3px solid var(--accent); outline-offset: 2px; }
+.field { display: grid; gap: 6px; margin-bottom: 16px; } .field label { font-weight: 600; font-size: 16px; }
+.field input { font: inherit; font-size: 18px; padding: 12px 14px; border: 2px solid var(--border); background: var(--surface); color: var(--text); width: 100%; min-width: 0; border-radius: 0; }
+.field small { color: var(--muted); font-size: 14px; }
+.issue { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-top: 1px solid var(--border); }
+.issue p { margin: 0 0 4px; } .issue b { font-size: 18px; }
+.foot { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 15px; color: var(--muted); }
+.foot a { color: var(--accent); }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--charcoal); color: #fff; padding: 12px 20px; font-weight: 600; z-index: 50; }
+.toast[hidden] { display: none; }
+@media (max-width: 520px) {
+  body { font-size: 17px; }
+  .card { grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 12px; padding: 16px; }
+  .card .ic { width: 44px; height: 44px; } .card b { font-size: 19px; }
+  .tone { grid-template-columns: 1fr; } .doc { grid-template-columns: 32px minmax(0, 1fr); } .doc .tog { grid-column: 2; justify-self: start; }
+  .seg { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M16 7l3 3M14 9l2 2"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="badge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="page" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="insta" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.5"/><circle cx="17" cy="7" r=".8"/></symbol>
+  <symbol id="ads" viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M17 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 4 2 4 5"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="building" viewBox="0 0 24 24"><path d="M4 21V5l8-2v18M12 9h8v12M4 21h16M8 9h.5M8 13h.5M8 17h.5M16 13h.5M16 17h.5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m3 6 9 7 9-7"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16c.5-2 2-2.6 3.5-2.6s3 .6 3.5 2.6M14 10h4M14 13h3"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="top">
+    <img class="logo-light" alt="ALIGNED" src="__LOGO_LIGHT__">
+    <img class="logo-dark" alt="ALIGNED" src="__LOGO_DARK__">
+    <a class="home" href="#home" id="homeLink" hidden><svg class="i" style="width:20px;height:20px"><use href="#left"/></svg>Start page</a>
+  </div>
+  <main id="app" tabindex="-1"></main>
+  <p class="foot">Never share your Facebook password or a login code with anyone, including us. Aligned, Hazmieh, Beirut, Lebanon · aligned-tech.com · <a href="/checklist">Aligned staff checklist</a></p>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  var app = document.getElementById("app"), toast = document.getElementById("toast");
+  var KEY = "aligned-guide-v1", S = { done: {}, docs: {}, check: {}, d: {} };
+  try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); for (var k in S) if (o[k]) S[k] = o[k]; } } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function ic(n, cls) { return '<svg class="i ' + (cls || "") + '" aria-hidden="true"><use href="#' + n + '"/></svg>'; }
+  function say(t) { toast.textContent = t; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(function () { toast.hidden = true; }, 2500); }
+
+  var CONTACT = "Need a person? Call or message Aligned on +961 70 074 561, or email mayssam.ismail@aligned-tech.com.";
+
+  /* ---------- content ---------- */
+  var ASK_MSG = "Hi [their name],\n\nI’m working on getting full control of our company’s Facebook and Instagram business pages, which you set up for us. Could you please:\n\n1. Open our Facebook Page and go to Settings, then Page access.\n2. Add me with full control. My Facebook name is: [your Facebook name].\n3. Message me once it’s done.\n\nThis is important for our business, so I’d be grateful if you could do it today. Thank you!";
+  var DOCS = [
+    ["id", "id", "Your ID (passport or national ID)", "The name must match the name on the Facebook profile making the claim."],
+    ["reg", "building", "Commercial registration", "It must show your company’s full legal name."],
+    ["bill", "doc", "A recent utility bill or official letter", "It must show the business name and address."],
+    ["mail", "mail", "A work email on your company website", "For example name@yourcompany.com, not Gmail."],
+    ["auth", "people", "Proof you are allowed to act for the company", "You are the owner, or you hold a signed letter on company letterhead."],
+    ["note", "page", "A short note about the person who had access", "Who they were and when they left, for example “left the company in March 2024”."]
+  ];
+  var STEP_ASK = [
+    { t: "Contact the person who set it up", d: "Send them the message below. Most problems are solved this way, without contacting Meta." },
+    { t: "Ask them to add you as an admin", d: "They add you with full control, then you accept the invitation sent to your email.", path: ["Page", "Settings", "Page access", "Add new"] },
+    { t: "Make your company the owner", d: "Once you are in, move the Page into your own company’s business account so this never happens again.", link: ["Open Business Settings", "https://business.facebook.com/settings"], path: ["Business settings", "Accounts", "Pages", "Add"] },
+    { t: "Add a second person with full control", d: "Choose a trusted colleague as a backup so it is never down to one person.", path: ["Business settings", "People", "Add"] }
+  ];
+  var RES = {
+    r_good: { tone: "ok", icon: "shield", title: "You’re in good shape", lead: "You and your company control the Page. A few habits keep it that way.",
+      steps: [
+        { t: "Turn on two-step login for everyone who manages the Page", d: "Use an authenticator app if you can. It is safer than text messages.", path: ["Business settings", "Security Center", "Two-factor authentication"] },
+        { t: "Use a company email for the business account", d: "Not a personal Gmail or an old employee’s mailbox. Meta sends important warnings there." },
+        { t: "Write down who has access", d: "A simple list: name, role, date added. Keep it in your company’s shared folder." },
+        { t: "Check again every 6 months", d: "And any time someone leaves the company or you stop working with an agency." }
+      ] },
+    r_secure: { tone: "warn", icon: "shield", title: "Tighten your security", lead: "These quick fixes protect you from the most common ways business Pages get lost or stolen.",
+      steps: [
+        { t: "Remove people who left, and agencies you no longer use", d: "Remove anyone you can’t identify too.", link: ["Open Business Settings", "https://business.facebook.com/settings"], path: ["Business settings", "People"] },
+        { t: "Turn on two-step login for everyone who manages the accounts", d: "Use an authenticator app if you can. It is safer than text messages.", path: ["Business settings", "Security Center", "Two-factor authentication"] },
+        { t: "Use a company email for the business account", d: "Not a personal Gmail or an old employee’s mailbox. Meta sends important warnings there.", path: ["Business settings", "Business info"] },
+        { t: "Write down who has access", d: "A simple list: name, role, date added. Keep it in your company’s shared folder." },
+        { t: "Check again every 6 months", d: "And any time someone leaves the company or you stop working with an agency." }
+      ] },
+    r_addadmin: { tone: "warn", icon: "people", title: "Add a backup person", lead: "Right now only one person has full control. If they leave or get locked out, you lose the Page.",
+      steps: [
+        { t: "Open your business account settings", d: "Make sure you are logged in as yourself.", link: ["Open Business Settings", "https://business.facebook.com/settings"] },
+        { t: "Add your backup person", d: "Use their work email. Give them full control (Admin).", path: ["People", "Add", "Admin access"] },
+        { t: "Ask them to accept the email invitation", d: "They should check their inbox and spam folder." },
+        { t: "Ask them to turn on two-step login", d: "A backup who is easy to hack is not a safe backup." }
+      ] },
+    r_notowner: { tone: "warn", icon: "key", title: "Your Page belongs to someone else’s account", lead: "You can use the Page, but another business account owns it. That is risky: they can remove you at any time.", visual: "own",
+      steps: [
+        { t: "Open your own company’s business account", d: "If you don’t have one yet, create it first. It is free.", link: ["Open Business Settings", "https://business.facebook.com/settings"] },
+        { t: "Ask for access to the Page", d: "Enter the Page name or link. Whoever is an admin of the Page gets your request.", path: ["Accounts", "Pages", "Add", "Request access to a Page"] },
+        { t: "Ask the current admin to approve it", d: "Call or message them. If you don’t know who they are, the next route shows how to find them." },
+        { t: "If nobody answers", d: "Switch to the official claim route.", go: ["Start the claim route", "#access/r_claim"] }
+      ] },
+    r_askperson: { tone: "warn", icon: "chat", title: "Ask the person who set it up", lead: "Good news: you know who has access. This is the fastest route.", msg: ASK_MSG, steps: STEP_ASK },
+    r_claim: { tone: "bad", icon: "key", title: "You will need to make an official claim", lead: "Nobody in your company can reach the Page admin. Meta can still help, but only if you prove who you are. It takes patience, so we will prepare everything first.",
+      steps: [
+        { t: "Write down your Page details", d: "The Page name, its web address (the link you see in your browser) and, if you can find it, the Page ID." },
+        { t: "Try to find who the current admin is", d: "Ask former staff, old agencies and your web developer. Search your company email for old messages from facebookmail.com about Page roles." },
+        { t: "Try asking for access first", d: "Send a request from your own business account. Any active admin receives it.", path: ["Business settings", "Accounts", "Pages", "Add", "Request access"] },
+        { t: "Prepare the owner’s Facebook profile", d: "The claim must come from the owner or an authorised person, with their real name, two-step login on, and no restrictions. Aligned can prepare everything, but we can’t submit it for you: Meta only accepts it from you." },
+        { t: "Collect the documents below", d: "Names and addresses must be identical on every document, down to the spelling." },
+        { t: "Submit the claim to Meta support", d: "Include your IDs and a short explanation of what happened. Aligned will give you the exact text to paste." },
+        { t: "Follow up until it is resolved", d: "Tickets are often closed automatically. Reopen them, and keep a note of every ticket number and date." },
+        { t: "Lock it down once you are back in", d: "Add a backup admin, turn on two-step login, and move the Page into your company’s business account." }
+      ], docs: true,
+      warn: "Never pay anyone who promises to “recover” your Page for a fee, or who asks for your password or a code. Only Meta can give a Page back, and these offers are almost always scams." },
+    r_hacked: { tone: "bad", icon: "warn", title: "Your account looks hacked or locked", lead: "Act calmly and use only Meta’s official routes.",
+      steps: [
+        { t: "Secure your email first", d: "Change the password on the email address linked to Facebook. Hackers often use it to reset everything." },
+        { t: "Use Meta’s official recovery page", d: "Follow the screens and use the email or phone number you used before.", link: ["Open Meta’s recovery page", "https://www.facebook.com/hacked"] },
+        { t: "Gather your documents", d: "If Meta asks for proof, you will need your ID and your company papers.", go: ["See the document list", "#access/r_claim"] },
+        { t: "Warn your team", d: "Tell everyone who manages the Page not to click links in messages claiming to be “Meta Support” or “Copyright warning”." },
+        { t: "Ask Aligned to help", d: "We can check what else the hacker could reach and prepare your claim with you." }
+      ],
+      warn: "Never pay anyone who promises to “recover” your account, and never send your password or a login code to anyone. Fake “Meta Support” messages are the most common way Pages are stolen." }
+  };
+  var NODE = {
+    q1: { d: 1, q: "What’s happening with your business Page?", help: "Your “business Page” is the Facebook Page for your company, the one customers see.", opts: [
+      ["page", "I can log in, but I’m not sure we really control it", "Maybe a former employee or an agency still owns it", "q_own"],
+      ["x", "I can’t see or manage the Page at all", "Someone else set it up and we’ve lost access", "q_who"],
+      ["warn", "My account or Page was hacked or locked", "I’m seeing warnings, or I can’t log in", "r_hacked"]
+    ] },
+    q_own: { d: 2, q: "Open your business settings. Do you see your company’s name at the top left?", help: "Open business.facebook.com/settings and look at the name shown at the top left. If you see a different company’s name, or nothing at all, choose the second answer.", link: ["Open Business Settings", "https://business.facebook.com/settings"], opts: [
+      ["building", "Yes, my company’s name", "And my Page is listed under Accounts, then Pages", "q_own2"],
+      ["x", "No. It’s a different company, or nothing is there", "The Page may be owned by someone else", "r_notowner"]
+    ] },
+    q_own2: { d: 3, q: "Under People, are there at least two people who have full control?", help: "In Business Settings, click People. Count how many show “Admin” access.", opts: [
+      ["people", "Yes, two or more admins", "Me and at least one backup", "r_good"],
+      ["key", "No, only one (or I’m not sure)", "I’m the only one, or I can’t tell", "r_addadmin"]
+    ] },
+    q_who: { d: 2, q: "Do you know who originally set up the Page?", help: "Think about who created it years ago, when you started using Facebook for the business.", opts: [
+      ["people", "A former employee", "Someone who has left the company", "q_reach", "a former employee"],
+      ["ads", "An agency or freelancer", "A marketing company we used to work with", "q_reach", "an agency or freelancer"],
+      ["globe", "Our website developer", "The person who built our website", "q_reach", "our website developer"],
+      ["people", "A family member or friend", "Someone close to the business", "q_reach", "a family member or friend"],
+      ["help", "I don’t know", "Nobody remembers", "r_claim", "unknown"]
+    ] },
+    q_reach: { d: 3, q: "Can you contact that person today?", help: "A phone number, WhatsApp or email that still works.", opts: [
+      ["phone", "Yes, I can reach them", "I have a way to contact them", "r_askperson"],
+      ["x", "No, I can’t reach them", "They are gone, not answering or unknown", "r_claim"]
+    ] }
+  };
+  var CHECKQ = [
+    ["people", "Can at least two people in your company fully manage your Page?", "Add a second admin so one person leaving never locks you out.", "#access/r_addadmin"],
+    ["building", "Does your own company’s business account own your Page, Instagram and ad account?", "If an agency or old employee owns them, you could lose them.", "#access/r_notowner"],
+    ["people", "Have people who left, and old agencies, been removed from your accounts?", "Remove anyone you don’t recognise or who no longer works with you.", "#access/r_secure"],
+    ["shield", "Is two-step login turned on for everyone who manages your accounts?", "This stops most account thefts.", "#access/r_secure"],
+    ["badge", "Has Meta verified your business?", "Verification unlocks higher limits and WhatsApp business tools.", "#verify"],
+    ["mail", "Is the contact email on your business account a company email?", "Not a personal Gmail or a former employee’s mailbox.", "#access/r_secure"]
+  ];
+
+  /* ---------- rendering ---------- */
+  function stepHTML(prefix, steps) {
+    var n = 0, done = 0;
+    var html = steps.map(function (s, i) {
+      var k = prefix + ":" + i, on = !!S.done[k]; n++; if (on) done++;
+      var path = s.path ? '<div class="path">' + s.path.map(function (p, j) { return (j ? '<svg aria-hidden="true"><use href="#chev"/></svg>' : "") + "<span>" + esc(p) + "</span>"; }).join("") + "</div>" : "";
+      var link = s.link ? '<a class="btn ghost stepbtn" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener">' + esc(s.link[0]) + " " + ic("arrow") + "</a>" : "";
+      var go = s.go ? '<a class="btn ghost stepbtn" href="' + esc(s.go[1]) + '">' + esc(s.go[0]) + " " + ic("arrow") + "</a>" : "";
+      return '<div class="step' + (on ? " done" : "") + '"><input type="checkbox" id="st' + prefix + i + '" data-k="' + k + '"' + (on ? " checked" : "") + '><h3><label for="st' + prefix + i + '">' + esc(s.t) + '</label></h3><div class="d">' + (s.d ? "<p>" + esc(s.d) + "</p>" : "") + "</div>" + path + link + go + "</div>";
+    }).join("");
+    return { html: html, n: n, done: done };
+  }
+  function ownVisual() {
+    function tiles() { return '<div class="tiles"><div class="tile">' + ic("page") + 'Page</div><div class="tile">' + ic("insta") + 'Instagram</div><div class="tile">' + ic("ads") + 'Ads</div><div class="tile">' + ic("chat") + 'WhatsApp</div></div>'; }
+    return '<div class="own"><div class="box wrong"><h4>Risky</h4><small>Everything sits inside an agency’s or ex-employee’s account</small>' + tiles() + '<div class="you">' + ic("x") + "You can be removed at any time</div></div>" +
+      '<div class="box right"><h4>Safe</h4><small>Everything sits inside your own company’s account</small>' + tiles() + '<div class="you">' + ic("badge") + "You decide who gets in</div></div></div>";
+  }
+  function msgBlock(text, id) {
+    return '<div class="msg" id="' + id + '">' + esc(text) + '</div><button class="btn ghost" type="button" data-copy="' + id + '">Copy this message</button>';
+  }
+  function crumb(d, total, label) {
+    var dots = ""; for (var i = 1; i <= total; i++) dots += '<i class="' + (i <= d ? "on" : "") + '"></i>';
+    return '<div class="crumb"><button class="back" type="button" data-back>' + ic("left", "") .replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button>" + (total ? '<span class="dots" aria-hidden="true">' + dots + "</span><span>" + esc(label) + "</span>" : "") + "</div>";
+  }
+
+  var V = {};
+  V.home = function () {
+    return '<p class="eyebrow">Facebook · Instagram · WhatsApp</p><h1>Get back in control of your business pages.</h1>' +
+      '<p class="lede">Answer a few simple questions. We’ll show you exactly what to do, one step at a time. No technical knowledge needed.</p><div class="rule"></div>' +
+      '<div class="stack">' +
+      '<a class="card" href="#access"><span class="ic">' + ic("key") + '</span><span><b>I can’t get into my business Page</b><span class="s">Lost access, or not sure who really controls it</span></span><span class="go">' + ic("arrow") + "</span></a>" +
+      '<a class="card" href="#verify"><span class="ic">' + ic("badge") + '</span><span><b>I want my business verified</b><span class="s">Get the checkmark and unlock WhatsApp tools</span></span><span class="go">' + ic("arrow") + "</span></a>" +
+      '<a class="card" href="#check"><span class="ic">' + ic("shield") + '</span><span><b>Check that my accounts are safe</b><span class="s">Six quick questions, about two minutes</span></span><span class="go">' + ic("arrow") + "</span></a>" +
+      "</div>" + '<div class="help" style="margin-top:32px"><p><b>Good to know.</b> Whatever you tick stays on this device only. We never ask for your Facebook password.</p><p>' + esc(CONTACT) + "</p></div>";
+  };
+  V.access = function (id) {
+    id = id || "q1";
+    if (RES[id]) return V.result(id);
+    var n = NODE[id]; if (!n) return V.home();
+    var opts = n.opts.map(function (o) {
+      return '<a class="card" href="#access/' + o[3] + '"' + (o[4] ? ' data-who="' + esc(o[4]) + '"' : "") + '><span class="ic">' + ic(o[0] === "help" ? "page" : o[0]) + '</span><span><b>' + esc(o[1]) + '</b><span class="s">' + esc(o[2]) + '</span></span><span class="go">' + ic("arrow") + "</span></a>";
+    }).join("");
+    var link = n.link ? '<p><a class="btn ghost" href="' + esc(n.link[1]) + '" target="_blank" rel="noopener">' + esc(n.link[0]) + " " + ic("arrow") + "</a></p>" : "";
+    return crumb(n.d, 3, "Question " + n.d + " of 3") + '<h1 style="font-size:clamp(26px,5vw,36px)">' + esc(n.q) + '</h1><div class="help"><p>' + esc(n.help) + "</p></div>" + link + '<div class="stack">' + opts + "</div>";
+  };
+  V.result = function (id) {
+    var r = RES[id], st = stepHTML(id, r.steps), pct = Math.round(st.done / st.n * 100);
+    var html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div>";
+    html += '<div class="tone ' + r.tone + '"><span class="ic">' + ic(r.icon) + '</span><div><h1>' + esc(r.title) + "</h1><p>" + esc(r.lead) + "</p></div></div>";
+    if (r.visual) html += "<h2>Why it matters</h2>" + ownVisual();
+    if (r.warn) html += '<div class="warnbox">' + ic("warn") + "<p><b>Be careful.</b> " + esc(r.warn) + "</p></div>";
+    if (r.msg) html += "<h2>Send this message</h2><p>Fill in the two parts in [brackets], then send it by WhatsApp or email.</p>" + msgBlock(r.msg, "m1") + '<div style="height:24px"></div>';
+    html += "<h2>Your steps</h2>" + '<p id="prog">' + st.done + " of " + st.n + ' done</p><div class="bar"><i id="barfill" style="width:' + pct + '%"></i></div>' + st.html;
+    if (r.docs) {
+      var have = DOCS.filter(function (d) { return S.docs[d[0]]; }).length;
+      html += '<h2 style="margin-top:32px">Documents to collect</h2><p>Tap “I have it” as you gather each one. <span id="docprog">' + have + " of " + DOCS.length + " ready.</span></p><div class=\"docs\">" +
+        DOCS.map(function (d) { var on = !!S.docs[d[0]]; return '<div class="doc' + (on ? " have" : "") + '" data-doc-row="' + d[0] + '">' + ic(d[1]) + "<p><b>" + esc(d[2]) + "</b><br><span style=\"color:var(--muted);font-size:16px\">" + esc(d[3]) + '</span></p><button class="tog" type="button" data-doc="' + d[0] + '">' + (on ? "Ready ✓" : "I have it") + "</button></div>"; }).join("") + "</div>";
+    }
+    html += '<div class="help"><p><b>Stuck?</b> ' + esc(CONTACT) + "</p></div>";
+    html += '<div class="row"><a class="btn ghost" href="#home">Back to start</a></div>';
+    return html;
+  };
+  var VST = [
+    { t: "Gather your business papers", d: "Collect these before you start. It saves a lot of time.", sub: [["building", "Commercial registration", "Shows your legal business name"], ["doc", "A recent utility bill or bank statement", "Shows your business name and address"], ["phone", "A phone number in the business’s name", "One that can receive a call or text"], ["globe", "A website with your business name and contact details", "It should look like a real business"], ["mail", "A work email on your website’s address", "For example name@yourcompany.com"]] },
+    { t: "Make every detail match exactly", d: "The most common reason Meta says no is a small difference between documents. Fill in the card below, then use these exact words everywhere.", form: true },
+    { t: "Connect your website address to your business account", d: "This proves the website is yours. It needs a small text record added to your website’s settings. Aligned can do this for you. Just ask.", path: ["Business settings", "Brand safety", "Domains", "Add"], link: ["Open Business Settings", "https://business.facebook.com/settings"] },
+    { t: "Start the verification", d: "Meta walks you through uploading your papers. Take your time and type your details exactly as on the documents.", path: ["Business settings", "Security Center", "Start verification"], link: ["Open Business Settings", "https://business.facebook.com/settings"] },
+    { t: "Wait for Meta’s answer", d: "Meta replies by email. It often takes a few days, sometimes longer. Check your spam folder. If it says no, don’t panic: fix the mismatch it mentions and try again." }
+  ];
+  V.verify = function () {
+    var done = 0, html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div>";
+    html += '<div class="tone info"><span class="ic">' + ic("badge") + '</span><div><h1>Get your business verified</h1><p style="color:var(--text)">Five steps. Verification proves to Meta that your business is real, and unlocks higher limits and the WhatsApp business tools.</p></div></div>';
+    VST.forEach(function (s, i) { var k = "v:" + i; if (S.done[k]) done++; });
+    html += '<p id="prog">' + done + " of " + VST.length + ' steps done</p><div class="bar"><i id="barfill" style="width:' + Math.round(done / VST.length * 100) + '%"></i></div>';
+    VST.forEach(function (s, i) {
+      var k = "v:" + i, on = !!S.done[k];
+      html += '<div class="step' + (on ? " done" : "") + '"><input type="checkbox" id="stv' + i + '" data-k="' + k + '"' + (on ? " checked" : "") + '><h3><label for="stv' + i + '">' + esc(s.t) + '</label></h3><div class="d"><p>' + esc(s.d) + "</p>";
+      if (s.sub) html += '<div class="docs" style="margin-top:14px">' + s.sub.map(function (x) { return '<div class="doc" style="grid-template-columns:40px minmax(0,1fr)">' + ic(x[0]) + "<p><b>" + esc(x[1]) + '</b><br><span style="color:var(--muted);font-size:16px">' + esc(x[2]) + "</span></p></div>"; }).join("") + "</div>";
+      if (s.form) html += detailsCard();
+      html += "</div>";
+      if (s.path) html += '<div class="path">' + s.path.map(function (p, j) { return (j ? '<svg aria-hidden="true"><use href="#chev"/></svg>' : "") + "<span>" + esc(p) + "</span>"; }).join("") + "</div>";
+      if (s.link) html += '<a class="btn ghost stepbtn" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener">' + esc(s.link[0]) + " " + ic("arrow") + "</a>";
+      html += "</div>";
+    });
+    html += '<div class="help"><p><b>Want faster help from Meta later?</b> “Meta Verified for Business” is an optional paid plan that gives you access to real support people, useful if you ever lose access again.</p><p>' + esc(CONTACT) + "</p></div>";
+    return html + '<div class="row"><a class="btn ghost" href="#home">Back to start</a></div>';
+  };
+  function detailsCard() {
+    var d = S.d, f = [["name", "Legal business name", "Exactly as on your commercial registration"], ["addr", "Business address", "Exactly as on your utility bill"], ["phone", "Business phone number", "With country code"], ["site", "Website", "For example https://yourcompany.com"], ["mail", "Work email", "On your website’s address"]];
+    return '<div style="margin-top:14px">' + f.map(function (x) { return '<div class="field"><label for="f_' + x[0] + '">' + x[1] + '</label><input id="f_' + x[0] + '" data-field="' + x[0] + '" value="' + esc(d[x[0]] || "") + '" autocomplete="off"><small>' + x[2] + "</small></div>"; }).join("") +
+      '<button class="btn ghost" type="button" data-copy="details">Copy my details card</button></div><div id="details" hidden></div>';
+  }
+  function detailsText() { var d = S.d; return "Legal business name: " + (d.name || "") + "\nAddress: " + (d.addr || "") + "\nPhone: " + (d.phone || "") + "\nWebsite: " + (d.site || "") + "\nEmail: " + (d.mail || ""); }
+  V.check = function () {
+    var html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div><h1>Are your accounts safe?</h1><p class=\"lede\">Six questions. If you’re not sure, choose “Not sure”. We’ll tell you how to check.</p><div class=\"rule\"></div>";
+    html += CHECKQ.map(function (q, i) {
+      var v = S.check[i];
+      function r(val, cls, lab) { return '<input type="radio" name="c' + i + '" id="c' + i + val + '" value="' + val + '" data-c="' + i + '"' + (v === val ? " checked" : "") + '><label class="' + cls + '" for="c' + i + val + '">' + lab + "</label>"; }
+      return '<div class="q"><p>' + (i + 1) + ". " + esc(q[1]) + '</p><div class="seg" role="radiogroup" aria-label="Question ' + (i + 1) + '">' + r("y", "y", "Yes") + r("n", "n", "No") + r("u", "u", "Not sure") + "</div></div>";
+    }).join("");
+    return html + '<div class="row"><a class="btn" href="#check/result">See my result ' + ic("arrow") + "</a></div>";
+  };
+  V.checkresult = function () {
+    var ans = CHECKQ.map(function (q, i) { return S.check[i] || "u"; });
+    var yes = ans.filter(function (a) { return a === "y"; }).length, bad = ans.filter(function (a) { return a === "n"; }).length;
+    var tone = bad >= 3 ? "bad" : yes === ans.length ? "ok" : "warn";
+    var head = tone === "ok" ? ["shield", "Your accounts look safe", "Keep it that way: check again every 6 months."] : tone === "bad" ? ["warn", "Your accounts are at risk", "Several important protections are missing. Start with the first item below."] : ["warn", "A few things need attention", "You’re partly protected. These fixes close the gaps."];
+    var html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div>";
+    html += '<div class="tone ' + tone + '"><span class="ic">' + ic(head[0]) + '</span><div><h1>' + head[1] + "</h1><p>" + head[2] + " " + yes + " of " + ans.length + " answered Yes.</p></div></div>";
+    var todo = CHECKQ.map(function (q, i) { return { q: q, a: ans[i] }; }).filter(function (x) { return x.a !== "y"; });
+    if (todo.length) html += "<h2>What to do next</h2>" + todo.map(function (x) {
+      return '<div class="issue">' + ic(x.a === "n" ? "x" : "clock") + '<div><p><b>' + esc(x.q[1]) + "</b></p><p>" + esc(x.q[2]) + (x.a === "u" ? " You said you’re not sure, so check this together with your admin." : "") + '</p><a class="btn ghost stepbtn" style="margin:6px 0 0" href="' + x.q[3] + '">Show me how ' + ic("arrow") + "</a></div></div>";
+    }).join("");
+    html += '<div class="help" style="margin-top:28px"><p>' + esc(CONTACT) + '</p></div><div class="row"><a class="btn ghost" href="#check">Change my answers</a><a class="btn ghost" href="#home">Back to start</a></div>';
+    return html;
+  };
+
+  /* ---------- router ---------- */
+  function route() {
+    var h = (location.hash || "#home").slice(1), p = h.split("/"), html;
+    if (p[0] === "access") html = V.access(p[1]);
+    else if (p[0] === "verify") html = V.verify();
+    else if (p[0] === "check") html = p[1] === "result" ? V.checkresult() : V.check();
+    else html = V.home();
+    app.innerHTML = html;
+    document.getElementById("homeLink").hidden = (p[0] === "home" || !h || h === "home");
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+
+  /* ---------- events ---------- */
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.k) {
+      S.done[t.dataset.k] = t.checked; save();
+      var box = t.closest(".step"); if (box) box.classList.toggle("done", t.checked);
+      var id = t.dataset.k.split(":")[0], total = id === "v" ? VST.length : (RES[id] ? RES[id].steps.length : 0), n = 0;
+      for (var i = 0; i < total; i++) if (S.done[id + ":" + i]) n++;
+      var pr = document.getElementById("prog"); if (pr) pr.textContent = n + " of " + total + (id === "v" ? " steps done" : " done");
+      var bf = document.getElementById("barfill"); if (bf) bf.style.width = Math.round(n / total * 100) + "%";
+    }
+    if (t.dataset && t.dataset.c != null) { S.check[t.dataset.c] = t.value; save(); }
+  });
+  document.addEventListener("input", function (e) { var t = e.target; if (t.dataset && t.dataset.field) { S.d[t.dataset.field] = t.value; save(); } });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-back],[data-doc],[data-copy],[data-who]"); if (!t) return;
+    if (t.hasAttribute("data-back")) { if (history.length > 1) history.back(); else location.hash = "#home"; return; }
+    if (t.dataset.who) { S.who = t.dataset.who; save(); return; }
+    if (t.dataset.doc) {
+      var k = t.dataset.doc; S.docs[k] = !S.docs[k]; save();
+      var row = t.closest(".doc"); row.classList.toggle("have", S.docs[k]); t.textContent = S.docs[k] ? "Ready ✓" : "I have it";
+      var have = DOCS.filter(function (d) { return S.docs[d[0]]; }).length, dp = document.getElementById("docprog"); if (dp) dp.textContent = have + " of " + DOCS.length + " ready.";
+      return;
+    }
+    if (t.dataset.copy) {
+      var text = t.dataset.copy === "details" ? detailsText() : document.getElementById(t.dataset.copy).textContent;
+      function fallback() { var ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) {} ta.remove(); say(ok ? "Copied. Now paste it where you need it." : "Couldn’t copy. Please select the text and copy it."); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { say("Copied. Now paste it where you need it."); }, fallback); else fallback();
+    }
+  });
+  route();
+})();
+</script>
+</body>
+</html>

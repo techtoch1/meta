@@ -479,7 +479,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     api("/api/scan?business=" + encodeURIComponent($("mbiz").value), { method: "POST" }).then(function (r) { applyScan(r); $("mstate").textContent = "Scanned " + new Date(r.scannedAt).toLocaleTimeString() + "."; })
       .catch(function (e) { $("mstate").textContent = "Scan failed: " + e.message; }).then(function () { $("mscan").disabled = false; });
   });
-  $("mout").addEventListener("click", function () { api("/auth/logout", { method: "POST" }).catch(function () {}).then(function () { location.href = "/"; }); });
+  $("mout").addEventListener("click", function () { api("/auth/logout", { method: "POST" }).catch(function () {}).then(function () { location.href = "/checklist"; }); });
 
   load();
   renderAssets();

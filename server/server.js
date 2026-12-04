@@ -36,9 +36,13 @@ const configured = () => Boolean(process.env.META_APP_ID && process.env.META_APP
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, BASE_URL);
   try {
-    if (url.pathname === "/" ) {
+    if (url.pathname === "/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(fs.readFileSync(path.join(root, "index.html")));
+      return res.end(fs.readFileSync(path.join(root, "guide.html")));
+    }
+    if (url.pathname === "/checklist") { // staff checklist (fragment): add a doctype and viewport
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' + fs.readFileSync(path.join(root, "index.html")));
     }
     if (url.pathname === "/api/status") {
       const s = session(req, res);
@@ -53,10 +57,10 @@ const server = http.createServer(async (req, res) => {
       const s = session(req, res);
       if (!s || !s.state || url.searchParams.get("state") !== s.state) return json(res, 400, { error: "Invalid state. Start the connection again." });
       s.state = null;
-      if (url.searchParams.get("error")) { res.writeHead(302, { Location: "/?meta=denied" }); return res.end(); }
+      if (url.searchParams.get("error")) { res.writeHead(302, { Location: "/checklist?meta=denied" }); return res.end(); }
       s.token = await exchangeCode(url.searchParams.get("code"), REDIRECT);
       s.exp = Date.now() + TTL;
-      res.writeHead(302, { Location: "/?meta=connected" }); return res.end();
+      res.writeHead(302, { Location: "/checklist?meta=connected" }); return res.end();
     }
     if (url.pathname === "/auth/logout" && req.method === "POST") {
       const sid = cookie(req).sid; if (sid) sessions.delete(sid);
