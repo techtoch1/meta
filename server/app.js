@@ -2,6 +2,8 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
 import { hashPassword, verifyPassword, DUMMY_HASH, sha, newToken, passwordProblem } from "./auth.js";
@@ -19,8 +21,26 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 class HttpError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 const bad = (msg) => new HttpError(400, msg);
 
-export function createApp({ dbPath = ":memory:" } = {}) {
+const FILE_TYPES = { // extension -> [mime, magic-byte check]
+  pdf: ["application/pdf", (b) => b.subarray(0, 5).toString("latin1") === "%PDF-"],
+  png: ["image/png", (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  jpg: ["image/jpeg", (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  webp: ["image/webp", (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP"],
+  heic: ["image/heic", (b) => b.subarray(4, 8).toString("latin1") === "ftyp"],
+  docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", (b) => b[0] === 0x50 && b[1] === 0x4b],
+  xlsx: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", (b) => b[0] === 0x50 && b[1] === 0x4b],
+};
+FILE_TYPES.jpeg = FILE_TYPES.jpg; FILE_TYPES.heif = FILE_TYPES.heic;
+const safeName = (n) => String(n || "file").replace(/[\u0000-\u001f\\/:*?"<>|]+/g, "_").trim().slice(0, 120) || "file";
+
+export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 * 1024 * 1024 } = {}) {
   const db = openDb(dbPath);
+  const uploads = uploadsDir || (dbPath === ":memory:" ? fs.mkdtempSync(path.join(os.tmpdir(), "uploads-")) : path.join(path.dirname(dbPath), "uploads"));
+  fs.mkdirSync(uploads, { recursive: true });
+  db.exec(`CREATE TABLE IF NOT EXISTS files (
+    id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, doc TEXT NOT NULL, name TEXT NOT NULL,
+    mime TEXT NOT NULL, size INTEGER NOT NULL, stored TEXT NOT NULL, user_id INTEGER REFERENCES users(id), at TEXT NOT NULL
+  ); CREATE INDEX IF NOT EXISTS files_client ON files(client_id);`);
   const q = (sql) => db.prepare(sql);
   const fails = new Map(); // login throttle: key -> {n, until}
 
@@ -32,6 +52,12 @@ export function createApp({ dbPath = ":memory:" } = {}) {
     for await (const c of req) { size += c.length; if (size > 262144) throw new HttpError(413, "Request too large."); chunks.push(c); }
     if (!chunks.length) return {};
     try { const v = JSON.parse(Buffer.concat(chunks).toString()); return v && typeof v === "object" ? v : {}; } catch { throw bad("Invalid JSON."); }
+  }
+  async function rawBody(req, max) {
+    if (Number(req.headers["content-length"] || 0) > max) throw new HttpError(413, `That file is too large. The limit is ${Math.round(max / 1048576)} MB.`);
+    let size = 0; const chunks = [];
+    for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, `That file is too large. The limit is ${Math.round(max / 1048576)} MB.`); chunks.push(c); }
+    return Buffer.concat(chunks);
   }
   const cookies = (req) => Object.fromEntries((req.headers.cookie || "").split(";").map((c) => c.trim().split("=")).filter((c) => c[0]));
   const secure = (req) => req.headers["x-forwarded-proto"] === "https";
@@ -135,11 +161,27 @@ export function createApp({ dbPath = ":memory:" } = {}) {
       log(r.lastInsertRowid, me.id, "event", "Client created");
       return json(201, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(r.lastInsertRowid)) });
     }
-    if ((m = p.match(/^\/api\/clients\/(\d+)(?:\/(data\/(\w+)|notes))?$/))) {
+    if ((m = p.match(/^\/api\/clients\/(\d+)(?:\/(data\/(\w+)|notes|files))?$/))) {
       const id = Number(m[1]), c = q("SELECT * FROM clients WHERE id = ?").get(id); if (!c) throw new HttpError(404, "Not found.");
+      if (m[2] === "files" && method === "POST") {
+        const doc = url.searchParams.get("doc") || "", label = str(url.searchParams.get("label"), 120), name = safeName(url.searchParams.get("name"));
+        if (!/^(access|verify):[a-z]{1,20}$/.test(doc)) throw bad("Unknown document.");
+        const ext = (name.split(".").pop() || "").toLowerCase(), type = FILE_TYPES[ext];
+        if (!type) throw bad("That file type isn’t allowed. Use PDF, JPG, PNG, WEBP, HEIC, DOCX or XLSX.");
+        if (q("SELECT COUNT(*) AS n FROM files WHERE client_id = ?").get(id).n >= 200) throw bad("This client has reached the limit of 200 files.");
+        const buf = await rawBody(req, maxFileBytes);
+        if (!buf.length) throw bad("That file is empty.");
+        if (!type[1](buf)) throw bad("The file’s contents don’t match its type (." + ext + "). Check it opens correctly and try again.");
+        const stored = crypto.randomBytes(24).toString("hex"); fs.mkdirSync(path.join(uploads, String(id)), { recursive: true });
+        fs.writeFileSync(path.join(uploads, String(id), stored), buf, { mode: 0o600 });
+        const r = q("INSERT INTO files (client_id,doc,name,mime,size,stored,user_id,at) VALUES (?,?,?,?,?,?,?,?)").run(id, doc, name, type[0], buf.length, stored, me.id, now());
+        log(id, me.id, "step", `Uploaded “${name}”${label ? " for " + label : ""}`); q("UPDATE clients SET updated_at = ? WHERE id = ?").run(now(), id);
+        return json(201, { file: { id: Number(r.lastInsertRowid), doc, name, size: buf.length } });
+      }
       if (!m[2] && method === "GET") {
         const act = q("SELECT a.id,a.at,a.kind,a.text,u.name AS user FROM activity a LEFT JOIN users u ON u.id = a.user_id WHERE a.client_id = ? ORDER BY a.id DESC LIMIT 200").all(id);
-        return json(200, { client: clientRow(c), data: JSON.parse(c.data), activity: act });
+        const files = q("SELECT f.id,f.doc,f.name,f.size,f.at,u.name AS user FROM files f LEFT JOIN users u ON u.id = f.user_id WHERE f.client_id = ? ORDER BY f.id").all(id);
+        return json(200, { client: clientRow(c), data: JSON.parse(c.data), activity: act, files });
       }
       if (!m[2] && method === "PATCH") {
         const b = await body(req), f = (k, max) => (b[k] !== undefined ? str(b[k], max) : c[k]);
@@ -166,6 +208,20 @@ export function createApp({ dbPath = ":memory:" } = {}) {
         const b = await body(req), text = str(b.text, 5000); if (!text) throw bad("Write a note first.");
         log(id, me.id, "note", text); q("UPDATE clients SET updated_at = ? WHERE id = ?").run(now(), id);
         return json(201, { ok: true });
+      }
+    }
+    if ((m = p.match(/^\/api\/files\/(\d+)$/))) {
+      const f = q("SELECT * FROM files WHERE id = ?").get(Number(m[1])); if (!f) throw new HttpError(404, "Not found.");
+      const full = path.join(uploads, String(f.client_id), f.stored);
+      if (method === "GET") {
+        if (!fs.existsSync(full)) throw new HttpError(404, "The file is missing from the server.");
+        res.writeHead(200, { "Content-Type": f.mime, "Content-Length": f.size, "Content-Disposition": `attachment; filename="${f.name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+          "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox" });
+        return res.end(fs.readFileSync(full));
+      }
+      if (method === "DELETE") {
+        q("DELETE FROM files WHERE id = ?").run(f.id); try { fs.unlinkSync(full); } catch {}
+        log(f.client_id, me.id, "step", `Deleted file “${f.name}”`); return json(200, { ok: true });
       }
     }
     throw new HttpError(404, "Not found.");

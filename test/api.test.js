@@ -13,11 +13,11 @@ async function call(base, method, path, body, cookie) {
 
 // The app needs a first admin. Tests insert one directly through a temp file database.
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
-async function boot() {
+async function boot(opts = {}) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "portal-")), "t.db");
   const db = openDb(file);
   db.prepare("INSERT INTO users (email,name,role,pw_hash,created_at) VALUES (?,?,?,?,?)").run("boss@x.com", "Boss", "admin", await hashPassword("correct-horse-1"), new Date().toISOString());
-  const server = createApp({ dbPath: file }); open.push(server); await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const server = createApp({ dbPath: file, ...opts }); open.push(server); await new Promise((r) => server.listen(0, "127.0.0.1", r));
   return { server, base: `http://127.0.0.1:${server.address().port}` };
 }
 
@@ -94,6 +94,34 @@ test("step changes are written to the history and not stored in the data", async
   const steps = got.activity.filter((a) => a.kind === "step");
   assert.equal(steps.length, 2); assert.ok(steps.every((a) => a.text.length <= 240));
   stop(server);
+});
+
+async function upload(base, id, name, bytes, cookie, doc = "access:reg") {
+  const r = await fetch(`${base}/api/clients/${id}/files?doc=${doc}&name=${encodeURIComponent(name)}&label=Commercial%20registration`, { method: "POST", headers: { "X-Requested-With": "aligned", "Content-Type": "application/octet-stream", Cookie: cookie }, body: bytes });
+  return { status: r.status, json: await r.json() };
+}
+test("file uploads: store, list, download, validate, delete", async () => {
+  const { server, base } = await boot({ maxFileBytes: 1000 });
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const id = (await call(base, "POST", "/api/clients", { name: "Acme" }, c)).json.client.id;
+  const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(100, 1)]);
+  const up = await upload(base, id, "Registration ../x.pdf", pdf, c); assert.equal(up.status, 201);
+  assert.equal((await upload(base, id, "run.exe", pdf, c)).status, 400);                       // type not allowed
+  assert.equal((await upload(base, id, "fake.pdf", Buffer.from("not a pdf at all"), c)).status, 400); // wrong contents
+  assert.equal((await upload(base, id, "big.pdf", Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(2000)]), c)).status, 413);
+  assert.equal((await upload(base, id, "x.pdf", pdf, c, "evil/../x")).status, 400);
+  const noHeader = await fetch(`${base}/api/clients/${id}/files?doc=access:reg&name=a.pdf`, { method: "POST", headers: { Cookie: c }, body: pdf }); assert.equal(noHeader.status, 403);
+  assert.equal((await fetch(`${base}/api/clients/${id}/files?doc=access:reg&name=a.pdf`, { method: "POST", headers: { "X-Requested-With": "aligned" }, body: pdf })).status, 401);
+  const got = (await call(base, "GET", `/api/clients/${id}`, null, c)).json;
+  assert.equal(got.files.length, 1); assert.equal(got.files[0].doc, "access:reg"); assert.ok(!got.files[0].name.includes("/"));
+  assert.ok(got.activity.some((a) => a.text.includes("Uploaded") && a.text.includes("Commercial registration")));
+  const dl = await fetch(`${base}/api/files/${got.files[0].id}`, { headers: { Cookie: c } });
+  assert.equal(dl.status, 200); assert.match(dl.headers.get("content-disposition"), /^attachment/); assert.equal(dl.headers.get("x-content-type-options"), "nosniff");
+  assert.ok(Buffer.from(await dl.arrayBuffer()).equals(pdf));
+  assert.equal((await fetch(`${base}/api/files/${got.files[0].id}`)).status, 401);
+  assert.equal((await call(base, "DELETE", `/api/files/${got.files[0].id}`, null, c)).status, 200);
+  assert.equal((await call(base, "GET", `/api/clients/${id}`, null, c)).json.files.length, 0);
+  assert.equal((await fetch(`${base}/api/files/${got.files[0].id}`, { headers: { Cookie: c } })).status, 404);
 });
 
 test("static pages and security headers", async () => {

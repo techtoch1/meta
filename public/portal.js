@@ -65,7 +65,14 @@
   var DCHIP = { need: ["Needed", "bad"], requested: ["Requested", "warn"], have: ["Have it", "ok"] };
   function docDef(tr, id) { return TRACKS[tr].docs.filter(function (d) { return d[0] === id; })[0]; }
   function docSeg(tr, id) { var v = dst(tr, id), n = "d_" + tr + id; return '<div class="seg" role="radiogroup" aria-label="Status of ' + esc(docDef(tr, id)[1]) + '">' + [["need", "Needed", "n"], ["requested", "Requested", "u"], ["have", "Have it", "y"]].map(function (o) { return '<input type="radio" id="' + n + o[0] + '" name="' + n + '" data-s="' + tr + '" data-k="docs.' + id + '" value="' + o[0] + '"' + (v === o[0] ? " checked" : "") + '><label class="' + o[2] + '" for="' + n + o[0] + '">' + o[1] + "</label>"; }).join("") + "</div>"; }
-  function docRow(tr, id) { var d = docDef(tr, id); return '<div class="docrow"><div><div class="t">' + esc(d[1]) + '</div><div class="d">' + esc(d[2]) + '</div><input type="text" class="docnote" aria-label="Note for ' + esc(d[1]) + '" placeholder="Where is it saved? Any note" data-s="' + tr + '" data-k="docnotes.' + id + '" value="' + esc(getPath(cur.data[tr] || {}, "docnotes." + id) || "") + '"></div>' + docSeg(tr, id) + "</div>"; }
+  function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+  function filesFor(tr, id) { return (cur.files || []).filter(function (f) { return f.doc === tr + ":" + id; }); }
+  function docRow(tr, id) {
+    var d = docDef(tr, id), fl = filesFor(tr, id);
+    var files = fl.length ? '<ul class="files">' + fl.map(function (f) { return '<li><a href="/api/files/' + f.id + '" download>' + esc(f.name) + '</a><span class="muted small">' + fmtSize(f.size) + " · " + esc(f.user || "") + " · " + ago(f.at) + '</span><button class="btn plain sm" type="button" data-act="delfile" data-id="' + f.id + '" aria-label="Delete ' + esc(f.name) + '">' + ic("x", "ic s") + "</button></li>"; }).join("") + "</ul>" : "";
+    return '<div class="docrow"><div><div class="t">' + esc(d[1]) + '</div><div class="d">' + esc(d[2]) + "</div>" + files + '<div class="docactions"><button class="btn ghost sm" type="button" data-act="pickfile" data-track="' + tr + '" data-doc="' + id + '">' + ic("plus", "ic s") + "Upload file</button>" +
+      '<input type="text" class="docnote" aria-label="Note for ' + esc(d[1]) + '" placeholder="Note (optional)" data-s="' + tr + '" data-k="docnotes.' + id + '" value="' + esc(getPath(cur.data[tr] || {}, "docnotes." + id) || "") + '"></div></div>' + docSeg(tr, id) + "</div>";
+  }
   function stepCard(tr, i) {
     var s = TRACKS[tr].steps[i], st = sst(tr, i), key = tr + i, open = openSteps[key] !== undefined ? openSteps[key] : st === "active", w = WHO[s.who];
     var body = '<p>' + esc(s.why) + "</p>";
@@ -325,6 +332,11 @@
       var url = location.origin + "/guide"; var ok = function () { toast("Link copied"); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { toast(url); }); else toast(url);
     }
+    else if (act === "pickfile") { pickFile(b.dataset.track, b.dataset.doc); }
+    else if (act === "delfile") {
+      if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Delete?"; b.classList.add("danger"); setTimeout(function () { b.dataset.armed = ""; if (b.isConnected) { b.classList.remove("danger"); b.innerHTML = ic("x", "ic s"); } }, 3000); return; }
+      api("DELETE", "/api/files/" + b.dataset.id).then(function () { return api("GET", "/api/clients/" + cur.client.id); }).then(function (r) { cur = r; paintClient(curTab, true); toast("File deleted"); }).catch(fail);
+    }
     else if (act === "togglestep") { var k = b.dataset.key, sb = b.closest(".stepcard").querySelector(".sb"); openSteps[k] = sb.hidden; sb.hidden = !sb.hidden; b.setAttribute("aria-expanded", String(!sb.hidden)); }
     else if (act === "stepset") { setStep(b.dataset.track, Number(b.dataset.i), b.dataset.to); }
     else if (act === "copyel") {
@@ -356,6 +368,30 @@
       api("POST", "/api/me/password", { current: $id("pc").value, next: $id("pn").value }).then(function () { $id("pc").value = ""; $id("pn").value = ""; $id("pe").innerHTML = ""; toast("Password changed"); }).catch(function (x) { $id("pe").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
     }
   });
+
+  var EXT = ".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,.docx,.xlsx", MAXB = 10 * 1024 * 1024;
+  function pickFile(tr, id) {
+    var inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = EXT;
+    inp.addEventListener("change", function () {
+      var files = Array.prototype.slice.call(inp.files); if (!files.length) return;
+      var label = docDef(tr, id)[1], ok = 0, chain = Promise.resolve();
+      files.forEach(function (f) {
+        chain = chain.then(function () {
+          if (f.size > MAXB) { toast(f.name + " is over 10 MB."); return; }
+          toast("Uploading " + f.name + "…");
+          return fetch("/api/clients/" + cur.client.id + "/files?doc=" + encodeURIComponent(tr + ":" + id) + "&name=" + encodeURIComponent(f.name) + "&label=" + encodeURIComponent(label), { method: "POST", headers: { "X-Requested-With": "aligned", "Content-Type": "application/octet-stream" }, body: f })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Upload failed."); ok++; }); })
+            .catch(function (e) { toast(f.name + ": " + e.message); return new Promise(function (res) { setTimeout(res, 2200); }); });
+        });
+      });
+      chain.then(function () {
+        if (!ok) return;
+        var d = cur.data[tr] = cur.data[tr] || {}; d.docs = d.docs || {}; if (d.docs[id] !== "have") { d.docs[id] = "have"; touch(tr); }
+        return flush(tr).then(function () { return api("GET", "/api/clients/" + cur.client.id); }).then(function (r) { cur = r; paintClient(curTab, true); toast(ok + (ok === 1 ? " file uploaded" : " files uploaded")); });
+      }).catch(function (e) { toast(e.message); });
+    });
+    inp.click();
+  }
 
   function autoStatus(tr, i, to) {
     var d = cur.data[tr], st = d.status || (tr === "access" ? "none" : "not_started"), next = st;

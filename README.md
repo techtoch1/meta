@@ -27,7 +27,11 @@ Pushing to `main` runs the tests, copies `guide.html`, `package.json`, `server/`
 
 Server (one time): `deploy/setup.sh`, then `PORT=<free port>` in `/etc/aligned-checklist.env`, and a web server (nginx with HTTPS) proxying to that port with `X-Forwarded-Proto` set. HTTPS is required because the session cookie is marked Secure when that header says https.
 
-Back up `/var/lib/aligned-checklist/data.db` (it also has `-wal` and `-shm` files next to it while running). Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
+Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wal` and `-shm` files while running) and the `uploads/` folder with client documents. Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
+
+## Document uploads
+
+Team members can attach files (PDF, JPG, PNG, WEBP, HEIC, DOCX, XLSX, up to 10 MB each) to every required document. Files are stored under `uploads/` next to the database with random names, are checked against their real file type, and are only served to signed-in team members as downloads. nginx must allow the size: add `client_max_body_size 12m;` inside the `location /` block of the site.
 
 ## Security notes
 

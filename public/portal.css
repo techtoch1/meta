@@ -163,3 +163,8 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .progress { display: flex; gap: 14px; align-items: center; margin: 0 0 16px; color: var(--muted); font-size: 14px; } .pbar { flex: 1; max-width: 360px; height: 8px; background: var(--border); } .pbar i { display: block; height: 100%; background: var(--poseidon); width: 0; transition: width .25s; }
 .panel.next { border-left: 4px solid var(--accent); } .panel.next h2 { font-size: 20px; } .panel.next p { max-width: 70ch; } .big { font-size: 28px; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .stepcard .sb { padding: 4px 14px 16px 14px; } }
+
+.files { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 6px; max-width: 640px; }
+.files li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--row); border: 1px solid var(--border); padding: 6px 10px; }
+.files li a { font-weight: 600; overflow-wrap: anywhere; flex: 1 1 200px; min-width: 0; } .files li .btn { margin-left: auto; }
+.docactions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .docactions .docnote { margin: 0; flex: 1 1 220px; }
