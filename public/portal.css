@@ -196,3 +196,36 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .chk { display: inline-flex; gap: 8px; align-items: center; font-size: 16px; font-weight: 600; margin-right: 18px; min-height: 36px; } .chk input { width: 20px; height: 20px; accent-color: var(--poseidon); }
 .chkrow { display: flex; flex-wrap: wrap; margin: 6px 0 16px; } .linfo { margin: 10px 0 16px; }
 .panel.upd { border-left-color: var(--warn); } .panel.upd h2 { margin-bottom: 6px; }
+
+/* ---------- compact pass: same look, less space ---------- */
+.cp { font-size: 15px; line-height: 1.5; }
+.clientpage .cp { font-size: 16px; }
+.cp .panel { padding: 18px 20px; margin-bottom: 14px; } .cp h2 { font-size: 19px; margin-bottom: 8px; } .cp .muted { font-size: 14px; }
+.cp input[type=text], .cp input[type=date], .cp select, .cp textarea { font-size: 15px; min-height: 38px; padding: 7px 11px; } .cp textarea { min-height: 70px; }
+.cp .field { margin-bottom: 12px; } .cp .field > label { font-size: 13px; }
+.tone { grid-template-columns: 48px minmax(0, 1fr); gap: 14px; padding: 16px 18px; margin-bottom: 14px; } .tone .tic { width: 48px; height: 48px; } .tone h2 { font-size: 21px; margin: 0 0 2px; } .tone p { font-size: 15px; }
+.ic.xl { width: 26px; height: 26px; } .ic.l { width: 22px; height: 22px; }
+.warnbox { padding: 12px 16px; margin-bottom: 14px; } .warnbox p { font-size: 14px; }
+.cp .progress { font-size: 14px; margin-bottom: 12px; } .cp .pbar { height: 6px; }
+.cp .stepcard { border-width: 1px; border-left-width: 4px; margin-bottom: 8px; } .cp .stepcard.done { border-left-width: 4px; }
+.cp .stepcard .sbtn { padding: 10px 12px; min-height: 48px; gap: 10px; } .cp .stepcard .num { width: 28px; height: 28px; font-size: 15px; } .cp .stepcard .tt { font-size: 16px; }
+.cp .stepcard .sb { padding: 2px 18px 16px 50px; } .cp .stepcard .sb p { font-size: 15px; } .cp .stepcard .sb h4 { margin: 14px 0 6px; font-size: 12px; }
+.cp .stepcard .sh { gap: 8px; padding: 2px 10px 2px 0; } .cp .stepcard .chip { font-size: 12px; padding: 2px 8px; } .cp .btn.sm { min-height: 34px; font-size: 14px; padding: 4px 12px; }
+.cp .path { margin-bottom: 10px; } .cp .path span { font-size: 13px; padding: 2px 8px; }
+.msg { padding: 10px 14px; font-size: 14px; }
+.cp .docrow { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; padding: 10px 14px; margin-bottom: 8px; border-width: 1px; align-items: center; }
+.cp .docrow:first-of-type { border-top-width: 1px; } .cp .docrow.have { border-width: 1px; }
+.dicon { width: 36px; height: 36px; align-self: start; margin-top: 2px; }
+.cp .docrow .t { font-size: 15px; } .cp .docrow .d { font-size: 13px; margin-top: 0; }
+.docactions { margin-top: 6px; gap: 8px; } .cp .docnote { min-height: 32px; font-size: 13px; padding: 3px 9px; max-width: 360px; }
+.cp .seg label { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.cp .files { margin: 6px 0 2px; gap: 4px; } .cp .files li { font-size: 14px; padding: 4px 8px; }
+.cp .q { padding: 12px 16px; margin-bottom: 8px; border-width: 1px; gap: 6px 14px; } .cp .q:first-of-type { border-top-width: 1px; } .cp .q b { font-size: 15px; } .cp .q .why { font-size: 13px; } .cp .q textarea { min-height: 34px; }
+.panel.next h2 { font-size: 18px; } .big { font-size: 22px; }
+.cp .summary .panel { padding: 14px 16px; }
+.cwrap .stepcard .tick { margin-top: 12px; padding-top: 12px; font-size: 15px; min-height: 40px; } .cwrap .stepcard .tick input { width: 22px; height: 22px; }
+.cwrap h1 { font-size: clamp(24px, 5vw, 32px); } .cwrap .lede { font-size: 17px; margin-bottom: 18px; } .cwrap .section { margin-top: 28px; }
+.sendbox { padding: 18px 20px; margin-top: 28px; } .sendbox .btn { min-height: 44px; font-size: 16px; }
+.head { margin-bottom: 18px; } h1 { font-size: 26px; }
+.tabs { margin-bottom: 18px; } .tabs a { padding: 9px 14px; font-size: 15px; }
+@media (max-width: 700px) { .cp .docrow { grid-template-columns: 32px minmax(0, 1fr); } .cp .docrow .seg { grid-column: 1 / -1; } .dicon { width: 32px; height: 32px; } .cp .stepcard .sb { padding: 2px 14px 14px 14px; } }
