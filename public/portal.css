@@ -240,3 +240,8 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .dialog .lbl { display: block; margin: 8px 0 0; }
 
 .procform:has(input[value="health"]:checked) .chk { display: none; }
+
+.nclist { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; max-width: 70ch; }
+.nclist li { padding: 8px 12px; background: var(--row); border-left: 4px solid var(--border); font-size: 14px; }
+.nclist li.ok { border-left-color: var(--ok); } .nclist li.warn { border-left-color: var(--warn); } .nclist li.bad { border-left-color: var(--bad); }
+.popt input[type=checkbox] { border-radius: 0; }

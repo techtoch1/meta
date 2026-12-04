@@ -29,9 +29,13 @@ Server (one time): `deploy/setup.sh`, then `PORT=<free port>` in `/etc/aligned-c
 
 Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wal` and `-shm` files while running) and the `uploads/` folder with client documents. Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
 
-## Choosing the procedure
+## Choosing the procedures
 
-Every client is created with a procedure: **Access recovery**, **Verification**, **Both** (rarely needed), or just the **Health check**. For access recovery or verification, the safety health check can also be added with a tick. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedure and can be filtered by it. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept. Existing clients are given the procedures they were already using.
+Every client is created with one or more procedures, each a card you can tick independently: **Access recovery**, **Verification**, **WhatsApp API** and **Health check**. Most clients need just one. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedures and can be filtered by procedure. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept.
+
+## WhatsApp API procedure
+
+A guided 10-step setup (verified business, display name, WhatsApp Business account, phone number, display name review, Meta app, access token, webhook, payment method, templates and test) with statuses for the setup, the display name review and the quality rating, plus fields for the configuration IDs. **No secrets are stored**: only a note of where the access token is kept. The **display name check** runs as you type (in the portal and on the client's page) and flags common problems: web addresses, phone numbers, emojis and special characters, Meta brand words, claims such as "official", capitalisation, generic names, and a mismatch with the legal name or website. It is a pre-check from common display name rules, not Meta's decision; compare it with Meta's current display name guidelines before relying on it.
 
 ## Client links
 

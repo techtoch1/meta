@@ -212,3 +212,26 @@ test("each client has a procedure chosen up front and only that is shared", asyn
   assert.deepEqual((await pub(base, sh.token, "GET", "")).json.tracks, ["verify"]);
   assert.ok((await call(base, "GET", `/api/clients/${id}`, null, c)).json.activity.some((a) => a.text.startsWith("Procedures set to")));
 });
+
+test("whatsapp procedure: status enums, client fields, uploads and tracks", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const id = (await call(base, "POST", "/api/clients", { name: "Wa Co", procedures: ["whatsapp", "health"] }, c)).json.client.id;
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/whatsapp`, { status: "nope" }, c)).status, 400);
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/whatsapp`, { dnstatus: "maybe" }, c)).status, 400);
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/whatsapp`, { quality: "purple" }, c)).status, 400);
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/whatsapp`, { status: "review", dnstatus: "review", quality: "green", display: "Wa Co" }, c)).status, 200);
+  const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["whatsapp", "access"] }, c)).json.share;
+  assert.deepEqual(sh.tracks, ["whatsapp"]);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "whatsapp.display": "Wa Company", "whatsapp.number": "+961 1 000 000", "client.steps.whatsapp.3": true } })).status, 200);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "whatsapp.status": "live" } })).status, 400);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "whatsapp.dnstatus": "approved" } })).status, 400);
+  const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(40, 3)]);
+  assert.equal((await pub(base, sh.token, "POST", "/files?doc=whatsapp:wname&name=site.pdf", null, pdf)).status, 201);
+  assert.equal((await pub(base, sh.token, "POST", "/files?doc=whatsapp:wpay&name=card.pdf", null, pdf)).status, 400);
+  const view = (await pub(base, sh.token, "GET", "")).json;
+  assert.equal(view.whatsapp.display, "Wa Company"); assert.equal(view.whatsapp.dnstatus, "review"); assert.equal(view.whatsapp.docs.wname, "have");
+  assert.ok(!JSON.stringify(view).includes("green"));
+  const row = (await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id);
+  assert.equal(row.whatsapp_status, "review"); assert.equal(row.wa_name_status, "review");
+});
