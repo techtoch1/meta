@@ -99,15 +99,16 @@
   function procs() { return (cur && cur.client.procedures) || []; }
   function has(tr) { return procs().indexOf(tr) >= 0; }
   function procSelector(pre, sel) {
-    sel = sel || []; var main = has2(sel, "access") && has2(sel, "verify") ? "both" : has2(sel, "access") ? "access" : has2(sel, "verify") ? "verify" : "";
+    sel = sel || []; var main = has2(sel, "access") && has2(sel, "verify") ? "both" : has2(sel, "access") ? "access" : has2(sel, "verify") ? "verify" : has2(sel, "health") ? "health" : "";
     function has2(a, x) { return a.indexOf(x) >= 0; }
-    var opts2 = [["access", "Access recovery", "Get the client back into a Page they can’t control."], ["verify", "Verification", "Verify the business with Meta."], ["both", "Both", "Rarely needed. Shows both procedures."]];
-    return '<div class="procsel" role="radiogroup" aria-label="Procedure">' + opts2.map(function (o) { return '<label class="popt"><input type="radio" name="' + pre + '_main" value="' + o[0] + '"' + (main === o[0] ? " checked" : "") + '><span><b>' + o[1] + "</b><small>" + o[2] + "</small></span></label>"; }).join("") + "</div>" +
-      '<label class="chk"><input type="checkbox" id="' + pre + '_health"' + (has2(sel, "health") ? " checked" : "") + "> Also run the safety health check</label>";
+    var opts2 = [["access", "Access recovery", "Get the client back into a Page they can’t control."], ["verify", "Verification", "Verify the business with Meta."], ["both", "Both", "Rarely needed. Shows both procedures."], ["health", "Health check", "Only check that the client’s accounts are safe."]];
+    return '<div class="procform"><div class="procsel" role="radiogroup" aria-label="Procedure">' + opts2.map(function (o) { return '<label class="popt"><input type="radio" name="' + pre + '_main" value="' + o[0] + '"' + (main === o[0] ? " checked" : "") + '><span><b>' + o[1] + "</b><small>" + o[2] + "</small></span></label>"; }).join("") + "</div>" +
+      '<label class="chk"><input type="checkbox" id="' + pre + '_health"' + (has2(sel, "health") && main !== "health" ? " checked" : "") + "> Also run the safety health check</label></div>";
   }
   function readProcs(pre) {
     var r = document.querySelector('input[name="' + pre + '_main"]:checked'), out = [];
     if (r) { if (r.value === "both") out.push("access", "verify"); else out.push(r.value); }
+    if (r && r.value === "health") return out;
     if (document.getElementById(pre + "_health") && document.getElementById(pre + "_health").checked) out.push("health");
     return out;
   }
@@ -364,7 +365,7 @@
     else if (act === "closemodal") closeModal();
     else if (act === "editprocs") { editProcs = !editProcs; paintClient("overview", true); }
     else if (act === "saveprocs") {
-      var pr = readProcs(b.dataset.pre); if (!pr.some(function (x) { return x === "access" || x === "verify"; }) && !pr.length) { toast("Pick access recovery, verification or both."); return; }
+      var pr = readProcs(b.dataset.pre); if (!pr.some(function (x) { return x === "access" || x === "verify"; }) && !pr.length) { toast("Pick what this client needs."); return; }
       api("PATCH", "/api/clients/" + cur.client.id, { procedures: pr }).then(function () { return api("GET", "/api/clients/" + cur.client.id); }).then(function (r) { cur = r; editProcs = false; paintClient("overview", true); toast("Procedure saved"); }).catch(fail);
     }
     else if (act === "savedetails") {

@@ -251,7 +251,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     }
     if (p === "/api/clients" && method === "POST") {
       const b = await body(req), name = str(b.name, 200); if (!name) throw bad("Enter the client’s business name.");
-      const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose what this client needs: access recovery, verification, or both.");
+      const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose what this client needs: access recovery, verification, both, or a health check.");
       const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
         .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs));
       log(r.lastInsertRowid, me.id, "event", "Client created for " + procs.map((x) => TRACK_NAME[x].toLowerCase()).join(" and "));

@@ -31,7 +31,7 @@ Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wa
 
 ## Choosing the procedure
 
-Every client is created with a procedure: **Access recovery**, **Verification**, or **Both** (rarely needed), plus an optional safety health check. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedure and can be filtered by it. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept. Existing clients are given the procedures they were already using.
+Every client is created with a procedure: **Access recovery**, **Verification**, **Both** (rarely needed), or just the **Health check**. For access recovery or verification, the safety health check can also be added with a tick. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedure and can be filtered by it. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept. Existing clients are given the procedures they were already using.
 
 ## Client links
 
