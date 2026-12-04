@@ -24,6 +24,14 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
+      - name: Diagnose host key
+        continue-on-error: true
+        run: |
+          echo "--- fingerprints saved in SSH_KNOWN_HOSTS"
+          ssh-keygen -lf ~/.ssh/known_hosts || true
+          echo "--- fingerprints the server presents"
+          ssh-keyscan -T 10 -p ${{ secrets.SSH_PORT || 22 }} ${{ secrets.SSH_HOST }} 2>/dev/null | ssh-keygen -lf - || echo "scan failed"
+
       - name: Upload
         run: |
           rsync -az --delete \
