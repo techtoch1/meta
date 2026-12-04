@@ -12,7 +12,10 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SESSION_MS = 12 * 3600 * 1000;
 const ACCESS = ["none", "investigating", "requested", "claim", "recovered"];
 const VERIFY = ["not_started", "gathering", "domain", "submitted", "approved", "rejected"];
-const SECTIONS = ["assets", "access", "verify", "health"];
+const SECTIONS = ["access", "verify", "health", "client"];
+const DOCS = { access: ["id", "reg", "bill", "mail", "auth", "note"], verify: ["vreg", "vbill", "vphone", "vsite", "vmail"] };
+const DOC_LABEL = { id: "ID", reg: "Commercial registration", bill: "Utility bill", mail: "Work email", auth: "Proof of authority", note: "Statement about the former admin", vreg: "Commercial registration", vbill: "Utility bill or bank statement", vphone: "Business phone", vsite: "Website", vmail: "Work email" };
+const TRACKS = ["access", "verify", "health"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 const now = () => new Date().toISOString();
 const str = (v, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -37,10 +40,6 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
   const db = openDb(dbPath);
   const uploads = uploadsDir || (dbPath === ":memory:" ? fs.mkdtempSync(path.join(os.tmpdir(), "uploads-")) : path.join(path.dirname(dbPath), "uploads"));
   fs.mkdirSync(uploads, { recursive: true });
-  db.exec(`CREATE TABLE IF NOT EXISTS files (
-    id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, doc TEXT NOT NULL, name TEXT NOT NULL,
-    mime TEXT NOT NULL, size INTEGER NOT NULL, stored TEXT NOT NULL, user_id INTEGER REFERENCES users(id), at TEXT NOT NULL
-  ); CREATE INDEX IF NOT EXISTS files_client ON files(client_id);`);
   const q = (sql) => db.prepare(sql);
   const fails = new Map(); // login throttle: key -> {n, until}
 
@@ -82,12 +81,104 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       id: c.id, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, email: c.email, country: c.country,
       review_date: c.review_date, notes: c.notes, archived: !!c.archived, created_at: c.created_at, updated_at: c.updated_at,
       access_status: (data.access && data.access.status) || "none", verify_status: (data.verify && data.verify.status) || "not_started",
+      client_update: !!(data.client && data.client.submitted && (!data.client.acked || data.client.acked < data.client.submitted)), share_active: !!(c.share_token && (!c.share_expires || c.share_expires > now())),
       health_issues: Object.values(answers).filter((a) => a === "n").length, health_answered: Object.values(answers).filter(Boolean).length,
     };
   }
 
   /* ---------- API ---------- */
+  async function saveUpload(req, id, doc, rawName, label, who) { // who: { userId, byClient }
+    const name = safeName(rawName), ext = (name.split(".").pop() || "").toLowerCase(), type = FILE_TYPES[ext];
+    if (!type) throw bad("That file type isn’t allowed. Use PDF, JPG, PNG, WEBP, HEIC, DOCX or XLSX.");
+    if (q("SELECT COUNT(*) AS n FROM files WHERE client_id = ?").get(id).n >= 200) throw bad("This client has reached the limit of 200 files.");
+    const buf = await rawBody(req, maxFileBytes);
+    if (!buf.length) throw bad("That file is empty.");
+    if (!type[1](buf)) throw bad("The file’s contents don’t match its type (." + ext + "). Check it opens correctly and try again.");
+    const stored = crypto.randomBytes(24).toString("hex"); fs.mkdirSync(path.join(uploads, String(id)), { recursive: true });
+    fs.writeFileSync(path.join(uploads, String(id), stored), buf, { mode: 0o600 });
+    const r = q("INSERT INTO files (client_id,doc,name,mime,size,stored,user_id,at,by_client) VALUES (?,?,?,?,?,?,?,?,?)").run(id, doc, name, type[0], buf.length, stored, who.userId, now(), who.byClient ? 1 : 0);
+    log(id, who.userId, "step", `${who.byClient ? "Client uploaded" : "Uploaded"} “${name}”${label ? " for " + label : ""}`); q("UPDATE clients SET updated_at = ? WHERE id = ?").run(now(), id);
+    return { id: Number(r.lastInsertRowid), doc, name, size: buf.length };
+  }
+  const setIn = (o, key, v) => { const ps = key.split("."); let x = o; for (let i = 0; i < ps.length - 1; i++) { if (x[ps[i]] == null || typeof x[ps[i]] !== "object") x[ps[i]] = {}; x = x[ps[i]]; } x[ps[ps.length - 1]] = v; };
+  const hits = new Map(); // public API throttle: ip -> {n, reset}
+  function throttle(req, kind, max, windowMs) {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",")[0].trim(), k = kind + "|" + ip, h = hits.get(k);
+    if (!h || h.reset < Date.now()) { hits.set(k, { n: 1, reset: Date.now() + windowMs }); return; }
+    if (++h.n > max) throw new HttpError(429, "Too many requests. Please wait a moment and try again.");
+  }
+  function logOnce(id, text, minutes) {
+    const last = q("SELECT at FROM activity WHERE client_id = ? AND text = ? ORDER BY id DESC LIMIT 1").get(id, text);
+    if (!last || Date.now() - Date.parse(last.at) > minutes * 60000) log(id, null, "step", text);
+  }
+  const SET_RULES = [
+    [/^access\.(page|contact)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
+    [/^access\.who$/, (v) => (["", "former", "agency", "developer", "family"].includes(v) ? v : null)],
+    [/^verify\.details\.(name|addr|phone|site|mail)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
+    [/^access\.docs\.(id|reg|bill|mail|auth|note)$/, (v) => (["need", "requested", "have"].includes(v) ? v : null)],
+    [/^verify\.docs\.(vreg|vbill|vphone|vsite|vmail)$/, (v) => (["need", "requested", "have"].includes(v) ? v : null)],
+    [/^health\.answers\.[0-5]$/, (v) => (["y", "n", "u"].includes(v) ? v : null)],
+    [/^health\.notes\.[0-5]$/, (v) => (typeof v === "string" ? str(v, 500) : null)],
+    [/^client\.steps\.access\.[0-7]$/, (v) => (typeof v === "boolean" ? v : null)],
+    [/^client\.steps\.verify\.[0-4]$/, (v) => (typeof v === "boolean" ? v : null)],
+  ];
+  function shareClient(token) {
+    if (typeof token !== "string" || !/^[\w-]{30,64}$/.test(token)) return null;
+    const c = q("SELECT * FROM clients WHERE share_token = ? AND archived = 0").get(token); return c || null;
+  }
+  async function publicApi(req, res, url) {
+    const json = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }); res.end(JSON.stringify(obj)); };
+    throttle(req, "pub", 600, 60000);
+    if (req.method !== "GET" && req.headers["x-requested-with"] !== "aligned") throw new HttpError(403, "Forbidden.");
+    const m = url.pathname.match(/^\/api\/public\/([\w-]+)(?:\/(save|submit|files(?:\/(\d+))?))?$/); if (!m) throw new HttpError(404, "Not found.");
+    const c = shareClient(m[1]);
+    if (!c) { throttle(req, "bad", 20, 600000); throw new HttpError(404, "This link isn’t valid. Ask Aligned for a new one."); }
+    if (c.share_expires && c.share_expires < now()) throw new HttpError(410, "This link has expired. Ask Aligned for a new one.");
+    const id = c.id, data = JSON.parse(c.data), method = req.method;
+    const files = () => q("SELECT id,doc,name,size,at FROM files WHERE client_id = ? AND by_client = 1 ORDER BY id").all(id);
+    if (!m[2] && method === "GET") {
+      if (!c.share_seen || Date.now() - Date.parse(c.share_seen) > 60000) q("UPDATE clients SET share_seen = ? WHERE id = ?").run(now(), id);
+      const a = data.access || {}, v = data.verify || {}, h = data.health || {}, cl = data.client || {};
+      return json(200, { client: { name: c.name, contact: c.contact_name }, tracks: JSON.parse(c.share_tracks || JSON.stringify(TRACKS)), expires: c.share_expires,
+        access: { steps: a.steps || {}, who: a.who || "", contact: a.contact || "", page: a.page || "", docs: a.docs || {} },
+        verify: { steps: v.steps || {}, details: v.details || {}, docs: v.docs || {} }, health: { answers: h.answers || {}, notes: h.notes || {} },
+        input: { steps: cl.steps || {}, submitted: cl.submitted || null }, files: files() });
+    }
+    if (m[2] === "save" && method === "POST") {
+      const b = await body(req), set = b.set && typeof b.set === "object" ? b.set : {}, keys = Object.keys(set).slice(0, 40);
+      for (const k of keys) { const r = SET_RULES.find((x) => x[0].test(k)); if (!r || r[1](set[k]) === null) throw bad("That change isn’t allowed."); }
+      keys.forEach((k) => { const r = SET_RULES.find((x) => x[0].test(k)); setIn(data, k, r[1](set[k])); });
+      keys.filter((k) => /^client\.steps\./.test(k)).forEach((k) => { const [, , tr, i] = k.split("."); logOnce(id, `Client ${set[k] ? "ticked" : "unticked"} ${tr === "access" ? "access recovery" : "verification"} step ${Number(i) + 1}`, 5); });
+      if (keys.some((k) => !/^client\.steps\./.test(k))) logOnce(id, "Client updated their details", 30);
+      q("UPDATE clients SET data = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(data), now(), id);
+      return json(200, { ok: true });
+    }
+    if (m[2] === "submit" && method === "POST") {
+      data.client = data.client || {}; data.client.submitted = now(); delete data.client.acked;
+      q("UPDATE clients SET data = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(data), now(), id);
+      log(id, null, "step", "Client sent their update"); return json(200, { ok: true, submitted: data.client.submitted });
+    }
+    if (m[2] === "files" && method === "POST") {
+      const doc = url.searchParams.get("doc") || "", mm = doc.match(/^(access|verify):(\w+)$/);
+      if (!mm || !DOCS[mm[1]].includes(mm[2])) throw bad("Unknown document.");
+      const f = await saveUpload(req, id, doc, url.searchParams.get("name"), DOC_LABEL[mm[2]], { userId: null, byClient: true });
+      const fresh = JSON.parse(q("SELECT data FROM clients WHERE id = ?").get(id).data); fresh[mm[1]] = fresh[mm[1]] || {}; fresh[mm[1]].docs = fresh[mm[1]].docs || {}; fresh[mm[1]].docs[mm[2]] = "have";
+      q("UPDATE clients SET data = ? WHERE id = ?").run(JSON.stringify(fresh), id);
+      return json(201, { file: f });
+    }
+    if (m[3] && (method === "GET" || method === "DELETE")) {
+      const f = q("SELECT * FROM files WHERE id = ? AND client_id = ? AND by_client = 1").get(Number(m[3]), id); if (!f) throw new HttpError(404, "Not found.");
+      const full = path.join(uploads, String(id), f.stored);
+      if (method === "DELETE") { q("DELETE FROM files WHERE id = ?").run(f.id); try { fs.unlinkSync(full); } catch {} log(id, null, "step", `Client deleted file “${f.name}”`); return json(200, { ok: true }); }
+      if (!fs.existsSync(full)) throw new HttpError(404, "Not found.");
+      res.writeHead(200, { "Content-Type": f.mime, "Content-Length": f.size, "Content-Disposition": `attachment; filename="${f.name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(f.name)}`, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox", "Referrer-Policy": "no-referrer" });
+      return res.end(fs.readFileSync(full));
+    }
+    throw new HttpError(404, "Not found.");
+  }
+
   async function api(req, res, url) {
+    if (url.pathname.startsWith("/api/public/")) return publicApi(req, res, url);
     const method = req.method, p = url.pathname, json = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
     if (method !== "GET") { // CSRF: custom header and same-origin
       if (req.headers["x-requested-with"] !== "aligned") throw new HttpError(403, "Forbidden.");
@@ -161,29 +252,36 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       log(r.lastInsertRowid, me.id, "event", "Client created");
       return json(201, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(r.lastInsertRowid)) });
     }
-    if ((m = p.match(/^\/api\/clients\/(\d+)(?:\/(data\/(\w+)|notes|files))?$/))) {
+    if ((m = p.match(/^\/api\/clients\/(\d+)(?:\/(data\/(\w+)|notes|files|share))?$/))) {
       const id = Number(m[1]), c = q("SELECT * FROM clients WHERE id = ?").get(id); if (!c) throw new HttpError(404, "Not found.");
       if (m[2] === "files" && method === "POST") {
-        const doc = url.searchParams.get("doc") || "", label = str(url.searchParams.get("label"), 120), name = safeName(url.searchParams.get("name"));
+        const doc = url.searchParams.get("doc") || "";
         if (!/^(access|verify):[a-z]{1,20}$/.test(doc)) throw bad("Unknown document.");
-        const ext = (name.split(".").pop() || "").toLowerCase(), type = FILE_TYPES[ext];
-        if (!type) throw bad("That file type isn’t allowed. Use PDF, JPG, PNG, WEBP, HEIC, DOCX or XLSX.");
-        if (q("SELECT COUNT(*) AS n FROM files WHERE client_id = ?").get(id).n >= 200) throw bad("This client has reached the limit of 200 files.");
-        const buf = await rawBody(req, maxFileBytes);
-        if (!buf.length) throw bad("That file is empty.");
-        if (!type[1](buf)) throw bad("The file’s contents don’t match its type (." + ext + "). Check it opens correctly and try again.");
-        const stored = crypto.randomBytes(24).toString("hex"); fs.mkdirSync(path.join(uploads, String(id)), { recursive: true });
-        fs.writeFileSync(path.join(uploads, String(id), stored), buf, { mode: 0o600 });
-        const r = q("INSERT INTO files (client_id,doc,name,mime,size,stored,user_id,at) VALUES (?,?,?,?,?,?,?,?)").run(id, doc, name, type[0], buf.length, stored, me.id, now());
-        log(id, me.id, "step", `Uploaded “${name}”${label ? " for " + label : ""}`); q("UPDATE clients SET updated_at = ? WHERE id = ?").run(now(), id);
-        return json(201, { file: { id: Number(r.lastInsertRowid), doc, name, size: buf.length } });
+        return json(201, { file: await saveUpload(req, id, doc, url.searchParams.get("name"), str(url.searchParams.get("label"), 120), { userId: me.id, byClient: false }) });
       }
       if (!m[2] && method === "GET") {
         const act = q("SELECT a.id,a.at,a.kind,a.text,u.name AS user FROM activity a LEFT JOIN users u ON u.id = a.user_id WHERE a.client_id = ? ORDER BY a.id DESC LIMIT 200").all(id);
-        const files = q("SELECT f.id,f.doc,f.name,f.size,f.at,u.name AS user FROM files f LEFT JOIN users u ON u.id = f.user_id WHERE f.client_id = ? ORDER BY f.id").all(id);
-        return json(200, { client: clientRow(c), data: JSON.parse(c.data), activity: act, files });
+        const files = q("SELECT f.id,f.doc,f.name,f.size,f.at,f.by_client,u.name AS user FROM files f LEFT JOIN users u ON u.id = f.user_id WHERE f.client_id = ? ORDER BY f.id").all(id);
+        const share = c.share_token ? { token: c.share_token, expires: c.share_expires, tracks: JSON.parse(c.share_tracks || JSON.stringify(TRACKS)), seen: c.share_seen } : null;
+        return json(200, { client: clientRow(c), data: JSON.parse(c.data), activity: act, files, share });
       }
-      if (!m[2] && method === "PATCH") {
+      if (m[2] === "share") {
+      if (method === "DELETE") { q("UPDATE clients SET share_token = NULL, share_expires = NULL, share_seen = NULL WHERE id = ?").run(id); log(id, me.id, "event", "Client link turned off"); return json(200, { ok: true }); }
+      if (method === "POST" || method === "PUT") {
+        const b = await body(req), tracks = Array.isArray(b.tracks) ? TRACKS.filter((t) => b.tracks.includes(t)) : JSON.parse(c.share_tracks || JSON.stringify(TRACKS));
+        if (!tracks.length) throw bad("Choose at least one section to share.");
+        const days = [0, 7, 30, 90].includes(Number(b.days)) ? Number(b.days) : 30, exp = days ? new Date(Date.now() + days * 86400000).toISOString() : null;
+        if (method === "POST" || !c.share_token) {
+          const token = crypto.randomBytes(32).toString("base64url");
+          q("UPDATE clients SET share_token = ?, share_expires = ?, share_tracks = ?, share_seen = NULL WHERE id = ?").run(token, exp, JSON.stringify(tracks), id);
+          log(id, me.id, "event", c.share_token ? "Client link regenerated" : "Client link created");
+        } else q("UPDATE clients SET share_tracks = ?" + (b.days !== undefined ? ", share_expires = ?" : "") + " WHERE id = ?").run(...[JSON.stringify(tracks)].concat(b.days !== undefined ? [exp] : []).concat([id]));
+        const f = q("SELECT * FROM clients WHERE id = ?").get(id);
+        return json(200, { share: { token: f.share_token, expires: f.share_expires, tracks: JSON.parse(f.share_tracks), seen: f.share_seen } });
+      }
+      throw new HttpError(404, "Not found.");
+    }
+    if (!m[2] && method === "PATCH") {
         const b = await body(req), f = (k, max) => (b[k] !== undefined ? str(b[k], max) : c[k]);
         const name = f("name", 200); if (!name) throw bad("The business name can’t be empty.");
         q("UPDATE clients SET name=?,contact_name=?,contact_role=?,phone=?,email=?,country=?,review_date=?,notes=?,archived=?,updated_at=? WHERE id=?")
@@ -241,8 +339,9 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       const url = new URL(req.url, "http://localhost"), p = url.pathname;
       if (p.startsWith("/api/")) return await api(req, res, url);
       if (p === "/") return file(res, "public/portal.html", { "Content-Security-Policy": PORTAL_CSP, "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
+      if (/^\/c\/[\w-]+$/.test(p)) return file(res, "public/client.html", { "Content-Security-Policy": PORTAL_CSP, "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });
       if (p === "/guide") return file(res, "guide.html", { "X-Frame-Options": "DENY" });
-      if (/^\/(portal\.(js|css))$/.test(p)) return file(res, "public" + p, { "Cache-Control": "no-cache" });
+      if (/^\/((portal|client)\.(js|css))$/.test(p)) return file(res, "public" + p, { "Cache-Control": "no-cache" });
       if (/^\/assets\/[\w-]+\.svg$/.test(p)) return file(res, "public" + p, { "Cache-Control": "public, max-age=86400" });
       res.writeHead(404, { "Content-Type": "text/plain" }); res.end("Not found");
     } catch (e) {

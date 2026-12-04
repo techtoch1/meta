@@ -28,6 +28,15 @@ export function openDb(file) {
       user_id INTEGER REFERENCES users(id), at TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS activity_client ON activity(client_id, id DESC);
+    CREATE TABLE IF NOT EXISTS files (
+      id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE, doc TEXT NOT NULL, name TEXT NOT NULL,
+      mime TEXT NOT NULL, size INTEGER NOT NULL, stored TEXT NOT NULL, user_id INTEGER REFERENCES users(id), at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS files_client ON files(client_id);
   `);
+  const addCol = (table, col, def) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); };
+  addCol("files", "by_client", "INTEGER NOT NULL DEFAULT 0");
+  addCol("clients", "share_token", "TEXT"); addCol("clients", "share_expires", "TEXT"); addCol("clients", "share_tracks", "TEXT"); addCol("clients", "share_seen", "TEXT");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS clients_share ON clients(share_token) WHERE share_token IS NOT NULL");
   return db;
 }

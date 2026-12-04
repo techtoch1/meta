@@ -29,6 +29,12 @@ Server (one time): `deploy/setup.sh`, then `PORT=<free port>` in `/etc/aligned-c
 
 Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wal` and `-shm` files while running) and the `uploads/` folder with client documents. Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
 
+## Client links
+
+On a client's Overview tab, **Create client link** makes a private, unguessable link (`/c/<token>`) for that client only. Choose which sections it shows (access recovery, verification, health check) and how long it works (7, 30, 90 days or no expiry). The client, or the team together with the client in an online meeting, goes through the steps on that page: they can fill in details, tick steps, upload documents and press **Send my update to Aligned**. Everything lands on the client's profile straight away, shows a **Client update** badge on the client list until a team member clicks **Mark as reviewed**, and is written to the Activity history. Each step on the team page has **Copy client link to this step**, which opens the client page at that step.
+
+Safeguards: the client page only exposes what is meant for the client (no internal notes, ticket log, team names or other clients), accepts only a fixed list of fields, only shows and deletes files the client uploaded themselves, throttles bad guesses, never sends the link in a Referer header, and is hidden from search engines. Making a new link, or turning the link off, stops the old one at once. Team pages refresh by themselves every few seconds while a client is working.
+
 ## Document uploads
 
 Team members can attach files (PDF, JPG, PNG, WEBP, HEIC, DOCX, XLSX, up to 10 MB each) to every required document. Files are stored under `uploads/` next to the database with random names, are checked against their real file type, and are only served to signed-in team members as downloads. nginx must allow the size: add `client_max_body_size 12m;` inside the `location /` block of the site.

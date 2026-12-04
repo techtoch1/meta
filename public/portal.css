@@ -192,3 +192,7 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .cp .tabs a, .tabs a { font-size: 16px; }
 .cp .docnote { min-height: 40px; font-size: 15px; } .cp .files li { font-size: 16px; }
 @media (max-width: 700px) { .cp .docrow { grid-template-columns: 44px minmax(0, 1fr); } .cp .docrow .seg { grid-column: 1 / -1; } .dicon { width: 44px; height: 44px; } .tone { grid-template-columns: 1fr; } .cp .stepcard .sb { padding: 4px 16px 20px 16px; } .cp .panel { padding: 20px; } }
+
+.chk { display: inline-flex; gap: 8px; align-items: center; font-size: 16px; font-weight: 600; margin-right: 18px; min-height: 36px; } .chk input { width: 20px; height: 20px; accent-color: var(--poseidon); }
+.chkrow { display: flex; flex-wrap: wrap; margin: 6px 0 16px; } .linfo { margin: 10px 0 16px; }
+.panel.upd { border-left-color: var(--warn); } .panel.upd h2 { margin-bottom: 6px; }

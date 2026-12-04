@@ -133,3 +133,57 @@ test("static pages and security headers", async () => {
   assert.equal((await fetch(base + "/server/app.js")).status, 404);
   stop(server);
 });
+
+async function pub(base, token, method, path, body, raw) {
+  const r = await fetch(`${base}/api/public/${token}${path}`, { method, headers: { "X-Requested-With": "aligned", ...(raw ? { "Content-Type": "application/octet-stream" } : { "Content-Type": "application/json" }) }, body: raw || (body ? JSON.stringify(body) : undefined) });
+  const text = await r.text(); let json; try { json = JSON.parse(text); } catch { json = text; } return { status: r.status, json, headers: r.headers };
+}
+test("client links: create, public view, whitelist, uploads, submit, expiry, revoke", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const id = (await call(base, "POST", "/api/clients", { name: "Acme", contact_name: "Rita" }, c)).json.client.id;
+  const other = (await call(base, "POST", "/api/clients", { name: "Other Co" }, c)).json.client.id;
+  assert.equal((await call(base, "POST", `/api/clients/${id}/share`, { tracks: [] }, c)).status, 400);
+  const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["verify", "health"], days: 7 }, c)).json.share;
+  assert.ok(sh.token.length >= 40); assert.deepEqual(sh.tracks, ["verify", "health"]);
+  await call(base, "PUT", `/api/clients/${id}/data/access`, { status: "claim", notes: "SECRET INTERNAL", tickets: [{ case: "999" }], steps: { 2: "done" } }, c);
+  const seen = await pub(base, sh.token, "GET", "");
+  assert.equal(seen.status, 200); assert.equal(seen.json.client.name, "Acme"); assert.equal(seen.headers.get("referrer-policy"), "no-referrer");
+  assert.ok(!JSON.stringify(seen.json).includes("SECRET INTERNAL")); assert.ok(!JSON.stringify(seen.json).includes("999")); assert.equal(seen.json.access.steps[2], "done");
+  // whitelist
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "access.status": "recovered" } })).status, 400);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "__proto__.x": "1" } })).status, 400);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "verify.docs.id": "have" } })).status, 400);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "verify.details.name": "Acme SAL", "client.steps.verify.0": true, "health.answers.2": "n" } })).status, 200);
+  assert.equal((await pub(base, sh.token, "GET", "")).json.verify.details.name, "Acme SAL");
+  // upload
+  const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(50, 2)]);
+  assert.equal((await pub(base, sh.token, "POST", "/files?doc=verify:vreg&name=reg.pdf", null, pdf)).status, 201);
+  assert.equal((await pub(base, sh.token, "POST", "/files?doc=verify:nope&name=reg.pdf", null, pdf)).status, 400);
+  const view = (await pub(base, sh.token, "GET", "")).json; assert.equal(view.files.length, 1); assert.equal(view.verify.docs.vreg, "have");
+  assert.equal((await pub(base, sh.token, "GET", `/files/${view.files[0].id}`)).status, 200);
+  // a team-uploaded file is not visible to the client
+  const tf = (await upload(base, id, "team.pdf", pdf, c)).json.file;
+  assert.equal((await pub(base, sh.token, "GET", `/files/${tf.id}`)).status, 404);
+  // submit shows on the team side
+  await pub(base, sh.token, "POST", "/submit");
+  let list = (await call(base, "GET", "/api/clients", null, c)).json.clients;
+  assert.equal(list.find((x) => x.id === id).client_update, true); assert.equal(list.find((x) => x.id === other).client_update, false);
+  const got = (await call(base, "GET", `/api/clients/${id}`, null, c)).json;
+  assert.ok(got.activity.some((a) => a.text === "Client sent their update")); assert.ok(got.activity.some((a) => a.text.startsWith("Client uploaded")));
+  assert.equal(got.data.verify.details.name, "Acme SAL"); assert.equal(got.share.token, sh.token);
+  await call(base, "PUT", `/api/clients/${id}/data/client`, { ...got.data.client, acked: new Date(Date.now() + 1000).toISOString() }, c);
+  assert.equal((await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id).client_update, false);
+  // invalid / revoked
+  assert.equal((await pub(base, "x".repeat(43), "GET", "")).status, 404);
+  assert.equal((await call(base, "DELETE", `/api/clients/${id}/share`, null, c)).status, 200);
+  assert.equal((await pub(base, sh.token, "GET", "")).status, 404);
+  // expiry
+  const sh2 = (await call(base, "POST", `/api/clients/${id}/share`, { days: 7 }, c)).json.share;
+  assert.equal((await pub(base, sh2.token, "GET", "")).status, 200);
+  // regenerate invalidates the old token
+  const sh3 = (await call(base, "POST", `/api/clients/${id}/share`, { days: 30 }, c)).json.share;
+  assert.equal((await pub(base, sh2.token, "GET", "")).status, 404); assert.equal((await pub(base, sh3.token, "GET", "")).status, 200);
+  // the page itself is served for any token, with no-referrer
+  const pg = await fetch(`${base}/c/${sh3.token}`); assert.equal(pg.status, 200); assert.equal(pg.headers.get("referrer-policy"), "no-referrer");
+});

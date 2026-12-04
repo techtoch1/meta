@@ -68,7 +68,7 @@
   function filesFor(tr, id) { return (cur.files || []).filter(function (f) { return f.doc === tr + ":" + id; }); }
   function docRow(tr, id) {
     var d = docDef(tr, id), fl = filesFor(tr, id), have = dst(tr, id) === "have";
-    var files = fl.length ? '<ul class="files">' + fl.map(function (f) { return '<li><a href="/api/files/' + f.id + '" download>' + esc(f.name) + '</a><span class="muted small">' + fmtSize(f.size) + " · " + esc(f.user || "") + " · " + ago(f.at) + '</span><button class="btn plain sm" type="button" data-act="delfile" data-id="' + f.id + '" aria-label="Delete ' + esc(f.name) + '">' + ic("x", "ic s") + "</button></li>"; }).join("") + "</ul>" : "";
+    var files = fl.length ? '<ul class="files">' + fl.map(function (f) { return '<li><a href="/api/files/' + f.id + '" download>' + esc(f.name) + '</a><span class="muted small">' + fmtSize(f.size) + " · " + esc(f.user || (f.by_client ? "Client" : "")) + " · " + ago(f.at) + '</span><button class="btn plain sm" type="button" data-act="delfile" data-id="' + f.id + '" aria-label="Delete ' + esc(f.name) + '">' + ic("x", "ic s") + "</button></li>"; }).join("") + "</ul>" : "";
     return '<div class="docrow' + (have ? " have" : "") + '"><span class="dicon">' + ic(d[3] || "doc", "ic l") + '</span><div class="dmain"><div class="t">' + esc(d[1]) + '</div><div class="d">' + esc(d[2]) + "</div>" + files + '<div class="docactions"><button class="btn ghost sm" type="button" data-act="pickfile" data-track="' + tr + '" data-doc="' + id + '">' + ic("plus", "ic s") + "Upload file</button>" +
       '<input type="text" class="docnote" aria-label="Note for ' + esc(d[1]) + '" placeholder="Note (optional)" data-s="' + tr + '" data-k="docnotes.' + id + '" value="' + esc(getPath(cur.data[tr] || {}, "docnotes." + id) || "") + '"></div></div>' + docSeg(tr, id) + "</div>";
   }
@@ -77,14 +77,15 @@
     var body = '<p>' + esc(s.why) + "</p>";
     if (s.path) body += '<div class="path">' + s.path.map(function (p, j) { return (j ? '<svg class="ic s" aria-hidden="true"><use href="#i-chev"/></svg>' : "") + "<span>" + esc(p) + "</span>"; }).join("") + "</div>";
     var links = ""; if (s.link) links += '<a class="btn ghost sm" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener">' + esc(s.link[0]) + " " + ic("ext", "ic s") + "</a> ";
-    if (s.tab) links += '<a class="btn plain sm" href="#/clients/' + cur.client.id + "/" + s.tab[0] + '">' + esc(s.tab[1]) + "</a>"; if (links) body += '<p class="linkrow">' + links + "</p>";
+    if (s.tab) links += '<a class="btn plain sm" href="#/clients/' + cur.client.id + "/" + s.tab[0] + '">' + esc(s.tab[1]) + "</a> ";
+    links += '<button class="btn plain sm" type="button" data-act="copystep" data-track="' + tr + '" data-i="' + i + '">Copy client link to this step</button>'; if (links) body += '<p class="linkrow">' + links + "</p>";
     if (s.tpl) body += '<h4>Message to send (edit the [brackets])</h4><div class="msg" id="tpl_' + key + '">' + esc(s.tpl(ctx())) + '</div><p><button class="btn ghost sm" data-act="copyel" data-el="tpl_' + key + '">Copy message</button></p>';
     if (s.docs && s.docs.length) body += "<h4>Documents needed for this step</h4>" + s.docs.map(function (id) { return docRow(tr, id); }).join("");
     body += '<div class="field"><label for="sn_' + key + '">Notes for this step</label><textarea id="sn_' + key + '" data-s="' + tr + '" data-k="stepnotes.' + i + '">' + esc(getPath(cur.data[tr] || {}, "stepnotes." + i) || "") + "</textarea></div>";
     function bt(cls, to, label) { return '<button class="btn ' + cls + ' sm" data-act="stepset" data-track="' + tr + '" data-i="' + i + '" data-to="' + to + '">' + label + "</button>"; }
     var prim = st === "todo" ? bt("", "active", "Start step") : st === "active" ? bt("", "done", ic("check", "ic s") + "Mark done") : bt("plain", "todo", "Reopen");
     var sec = st === "todo" ? bt("plain", "skip", "Skip this step") : st === "active" ? bt("plain", "todo", "Back to to do") : "";
-    return '<div class="stepcard ' + st + '"><div class="sh"><button type="button" class="sbtn" data-act="togglestep" data-key="' + key + '" aria-expanded="' + open + '"><span class="num">' + (i + 1) + '</span><span class="tt">' + esc(s.t) + '</span></button><span class="chip ' + w[1] + ' who">' + w[0] + '</span><span class="chip ' + STCHIP[st][1] + '">' + STCHIP[st][0] + "</span>" + prim + "</div>" +
+    return '<div class="stepcard ' + st + '"><div class="sh"><button type="button" class="sbtn" data-act="togglestep" data-key="' + key + '" aria-expanded="' + open + '"><span class="num">' + (i + 1) + '</span><span class="tt">' + esc(s.t) + '</span></button><span class="chip ' + w[1] + ' who">' + w[0] + '</span><span class="chip ' + STCHIP[st][1] + '">' + STCHIP[st][0] + "</span>" + (((((cur.data.client || {}).steps || {})[tr] || {})[i]) ? '<span class="chip info">Client says done</span>' : "") + prim + "</div>" +
       '<div class="sb" ' + (open ? "" : "hidden") + ">" + body + (sec ? '<div class="sact">' + sec + "</div>" : "") + "</div></div>";
   }
   function progress(tr) {
@@ -152,16 +153,17 @@
     var needs = rows.filter(function (c) { return ["investigating", "requested", "claim"].indexOf(c.access_status) >= 0; }).length;
     var prog = rows.filter(function (c) { return ["gathering", "domain", "submitted"].indexOf(c.verify_status) >= 0; }).length;
     var ver = rows.filter(function (c) { return c.verify_status === "approved"; }).length;
+    var upd = rows.filter(function (c) { return c.client_update; }).length;
     var over = rows.filter(function (c) { return c.review_date && c.review_date < t; }).length;
     var html = "";
-    if (!listState.archived) html += '<div class="stats"><div class="stat info"><b>' + rows.length + "</b><span>Active clients</span></div><div class=\"stat " + (needs ? "bad" : "") + '"><b>' + needs + "</b><span>Need access help</span></div><div class=\"stat " + (prog ? "warn" : "") + '"><b>' + prog + "</b><span>Verification in progress</span></div><div class=\"stat ok\"><b>" + ver + "</b><span>Verified</span></div><div class=\"stat " + (over ? "warn" : "") + '"><b>' + over + "</b><span>Reviews overdue</span></div></div>";
+    if (!listState.archived) html += '<div class="stats"><div class="stat info"><b>' + rows.length + "</b><span>Active clients</span></div><div class=\"stat " + (needs ? "bad" : "") + '"><b>' + needs + "</b><span>Need access help</span></div><div class=\"stat " + (prog ? "warn" : "") + '"><b>' + prog + "</b><span>Verification in progress</span></div><div class=\"stat ok\"><b>" + ver + "</b><span>Verified</span></div><div class=\"stat " + (upd ? "warn" : "") + '"><b>' + upd + "</b><span>Client updates to review</span></div><div class=\"stat " + (over ? "warn" : "") + '"><b>' + over + "</b><span>Reviews overdue</span></div></div>";
     html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
     if (!rows.length) html += '<div class="panel empty"><h2>' + (listState.archived ? "No archived clients" : "No clients yet") + "</h2><p>" + (listState.archived ? "Archived clients appear here." : "Add your first client to start tracking their access and verification.") + "</p>" + (listState.archived ? "" : '<button class="btn" data-act="newclient">' + ic("plus") + "New client</button>") + "</div>";
     else if (!shown.length) html += '<div class="panel empty"><h2>No match</h2><p>Nothing matches “' + esc(listState.q) + "”.</p></div>";
     else html += '<div class="tablewrap"><table><thead><tr><th>Client</th><th>Access</th><th>Verification</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + shown.map(function (c) {
       var h = c.health_answered ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " issue" + (c.health_issues > 1 ? "s" : "") + "</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>';
       var r = c.review_date ? '<span class="' + (c.review_date < t ? "chip bad" : "") + '">' + esc(fmtDate(c.review_date)) + "</span>" : '<span class="muted">Not set</span>';
-      return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td><div class="nm">' + esc(c.name) + '</div><div class="sub">' + esc(c.contact_name || c.email || "") + "</div></td><td>" + chip(ACCESS, c.access_status) + "</td><td>" + chip(VERIFY, c.verify_status) + "</td><td>" + h + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
+      return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td><div class="nm">' + esc(c.name) + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="sub">' + esc(c.contact_name || c.email || "") + "</div></td><td>" + chip(ACCESS, c.access_status) + "</td><td>" + chip(VERIFY, c.verify_status) + "</td><td>" + h + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
     }).join("") + "</tbody></table></div>";
     var focus = document.activeElement && document.activeElement.id === "sq", pos = focus ? document.activeElement.selectionStart : 0;
     el.innerHTML = html; if (focus) { var s = document.getElementById("sq"); s.focus(); s.setSelectionRange(pos, pos); }
@@ -192,6 +194,22 @@
   function cb(s, k, title, desc) { var on = !!getPath(cur.data[s] || {}, k), id = "c_" + s + k.replace(/\W/g, ""); return '<div class="rowline' + (on ? " done" : "") + '"><input type="checkbox" id="' + id + '" data-s="' + s + '" data-k="' + k + '" data-bool="1"' + (on ? " checked" : "") + '><div><label class="t" for="' + id + '">' + esc(title) + '</label><div class="d">' + esc(desc || "") + "</div></div></div>"; }
   function seg3(s, k, vals, labels, classes) { var v = getPath(cur.data[s] || {}, k) || ""; return '<div class="seg" role="radiogroup">' + vals.map(function (x, i) { var id = "g_" + s + k.replace(/\W/g, "") + x; return '<input type="radio" id="' + id + '" name="' + id.slice(0, -x.length) + '" data-s="' + s + '" data-k="' + k + '" value="' + x + '"' + (v === x ? " checked" : "") + '><label class="' + classes[i] + '" for="' + id + '">' + labels[i] + "</label>"; }).join("") + "</div>"; }
 
+  function origin() { return location.origin; }
+  function shareUrl(hash) { return origin() + "/c/" + cur.share.token + (hash ? "#" + hash : ""); }
+  function updBanner() {
+    var cl = cur.data.client || {}; if (!(cl.submitted && (!cl.acked || cl.acked < cl.submitted))) return "";
+    var ticks = 0, s = cl.steps || {}; Object.keys(s).forEach(function (tr) { Object.keys(s[tr]).forEach(function (i) { if (s[tr][i]) ticks++; }); });
+    var nf = (cur.files || []).filter(function (f) { return f.by_client; }).length;
+    return '<div class="panel next upd"><span class="lbl">Client update</span><h2>' + esc(cur.client.contact_name || "The client") + " sent an update " + ago(cl.submitted) + '</h2><p class="muted">' + ticks + " step" + (ticks === 1 ? "" : "s") + " ticked, " + nf + " file" + (nf === 1 ? "" : "s") + " uploaded. Check the steps and documents, then mark it as reviewed.</p><button class=\"btn\" data-act=\"ackclient\">Mark as reviewed</button></div>";
+  }
+  function sharePanel() {
+    var s = cur.share, tr = s ? s.tracks : ["access", "verify", "health"];
+    var boxes = [["access", "Access recovery"], ["verify", "Verification"], ["health", "Health check"]].map(function (x) { return '<label class="chk"><input type="checkbox" class="sh-track" value="' + x[0] + '"' + (tr.indexOf(x[0]) >= 0 ? " checked" : "") + "> " + x[1] + "</label>"; }).join("");
+    var days = '<div class="field"><label for="sh_days">Link works for</label><select id="sh_days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="0">No expiry</option></select></div>';
+    if (!s) return '<div class="panel"><h2>Client link</h2><p class="muted">Create a private link for this client. They can open it on their own, or you can open it with them in a meeting and go through the steps together. Everything they tick, type or upload appears on this profile.</p><div class="lbl">Sections to include</div><div class="chkrow">' + boxes + "</div>" + days + '<button class="btn" data-act="sharecreate">Create client link</button></div>';
+    return '<div class="panel"><h2>Client link</h2><p class="muted">Anyone with this link can see and fill in the sections below for this client only. Send it privately, for example on WhatsApp.</p><div class="copyrow"><code>' + esc(shareUrl()) + '</code><button class="btn sm" data-act="sharecopy">Copy link</button><a class="btn ghost sm" href="' + esc(shareUrl()) + '" target="_blank" rel="noopener">Open as client ' + ic("ext", "ic s") + "</a></div>" +
+      '<p class="muted small linfo">' + (s.expires ? "Expires " + fmtDate(s.expires.slice(0, 10)) : "Never expires") + " · " + (s.seen ? "Last opened " + ago(s.seen) : "Not opened yet") + '</p><div class="lbl">Sections included</div><div class="chkrow">' + boxes + '</div><div class="toolbar"><button class="btn plain sm" data-act="sharesave">Save sections</button><button class="btn plain sm" data-act="sharenew">Make a new link (stops the old one)</button><button class="btn danger sm" data-act="shareoff">Turn link off</button></div></div>';
+  }
   function banner(icon, title, lead) { return '<div class="tone"><span class="tic">' + ic(icon, "ic xl") + "</span><div><h2>" + esc(title) + "</h2><p>" + esc(lead) + "</p></div></div>"; }
   var T = {
     overview: function () {
@@ -199,7 +217,7 @@
       var f = function (k, l, t) { return '<div class="field"><label for="o_' + k + '">' + l + '</label><input id="o_' + k + '" type="' + (t || "text") + '" data-o="' + k + '" value="' + esc(c[k] || "") + '"></div>'; };
       var na = nextAction(), nxt = na ? '<div class="panel next"><span class="lbl">Next action</span><h2>' + esc(TRACKS[na.tr].name) + ", step " + (na.i + 1) + ": " + esc(TRACKS[na.tr].steps[na.i].t) + '</h2><p class="muted">' + esc(TRACKS[na.tr].steps[na.i].why) + '</p><button class="btn" data-act="openstep" data-track="' + na.tr + '" data-i="' + na.i + '">' + (na.active ? "Continue this step" : "Start this step") + "</button></div>"
         : '<div class="panel next"><span class="lbl">Next action</span><h2>Nothing started yet</h2><p class="muted">Choose what this client needs. Each track walks you through it step by step.</p><div class="toolbar"><a class="btn" href="#/clients/' + c.id + '/access">Start access recovery</a><a class="btn ghost" href="#/clients/' + c.id + '/verify">Start verification</a></div></div>';
-      return nxt + '<div class="summary"><div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + '</div><div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + '</div><div class="panel"><span class="lbl">Health check</span>' +
+      return updBanner() + sharePanel() + nxt + '<div class="summary"><div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + '</div><div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + '</div><div class="panel"><span class="lbl">Health check</span>' +
         (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div></div>" +
         '<div class="panel"><h2>Client details</h2><div class="grid2">' + f("name", "Business name") + f("country", "Country") + f("contact_name", "Contact person") + f("contact_role", "Their role") + f("phone", "Phone") + f("email", "Email", "email") + f("review_date", "Next review date", "date") + "</div>" +
         '<div class="field"><label for="o_notes">Notes</label><textarea id="o_notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn" data-act="savedetails">Save details</button>' +
@@ -239,7 +257,7 @@
     },
     activity: function () {
       var feed = cur.activity.length ? cur.activity.map(function (a) {
-        return '<div class="ev ' + a.kind + '"><div class="dot">' + ic(a.kind === "note" ? "note" : a.kind === "status" ? "flag" : "check", "ic s") + '</div><div><div class="txt">' + esc(a.text) + '</div><div class="meta">' + esc(a.user || "System") + " · " + ago(a.at) + "</div></div></div>";
+        return '<div class="ev ' + a.kind + '"><div class="dot">' + ic(a.kind === "note" ? "note" : a.kind === "status" ? "flag" : "check", "ic s") + '</div><div><div class="txt">' + esc(a.text) + '</div><div class="meta">' + esc(a.user || (/^Client/.test(a.text) ? "Client" : "System")) + " · " + ago(a.at) + "</div></div></div>";
       }).join("") : '<p class="muted">Nothing yet.</p>';
       return '<div class="panel"><h2>Add a note</h2><div class="field"><label for="nt" class="lbl">What happened? (calls, messages sent, decisions)</label><textarea id="nt"></textarea></div><button class="btn" data-act="addnote">Add note</button></div><div class="panel"><h2>History</h2><div class="feed">' + feed + "</div></div>";
     }
@@ -325,6 +343,28 @@
       var url = location.origin + "/guide"; var ok = function () { toast("Link copied"); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { toast(url); }); else toast(url);
     }
+    else if (act === "sharecreate" || act === "sharenew") {
+      var tr2 = Array.prototype.map.call(document.querySelectorAll(".sh-track:checked"), function (i) { return i.value; });
+      if (act === "sharenew" && b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Click again to confirm"; setTimeout(function () { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Make a new link (stops the old one)"; } }, 3500); return; }
+      api("POST", "/api/clients/" + cur.client.id + "/share", { tracks: tr2, days: Number((document.getElementById("sh_days") || {}).value || 30) }).then(function (r) { cur.share = r.share; paintClient("overview", true); toast("Client link ready"); }).catch(fail);
+    }
+    else if (act === "sharesave") {
+      var tr3 = Array.prototype.map.call(document.querySelectorAll(".sh-track:checked"), function (i) { return i.value; });
+      api("PUT", "/api/clients/" + cur.client.id + "/share", { tracks: tr3 }).then(function (r) { cur.share = r.share; toast("Sections saved"); }).catch(fail);
+    }
+    else if (act === "shareoff") {
+      if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Click again to turn off"; setTimeout(function () { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Turn link off"; } }, 3500); return; }
+      api("DELETE", "/api/clients/" + cur.client.id + "/share").then(function () { cur.share = null; paintClient("overview", true); toast("Link turned off"); }).catch(fail);
+    }
+    else if (act === "sharecopy") { copyText(shareUrl()); }
+    else if (act === "copystep") {
+      var go = function () { copyText(shareUrl(b.dataset.track + "-" + (Number(b.dataset.i) + 1))); };
+      if (cur.share) go(); else api("POST", "/api/clients/" + cur.client.id + "/share", { tracks: ["access", "verify", "health"], days: 30 }).then(function (r) { cur.share = r.share; go(); }).catch(fail);
+    }
+    else if (act === "ackclient") {
+      var cl = Object.assign({}, cur.data.client || {}, { acked: new Date().toISOString() });
+      api("PUT", "/api/clients/" + cur.client.id + "/data/client", cl).then(function () { cur.data.client = cl; paintClient("overview", true); toast("Marked as reviewed"); }).catch(fail);
+    }
     else if (act === "pickfile") { pickFile(b.dataset.track, b.dataset.doc); }
     else if (act === "delfile") {
       if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Delete?"; b.classList.add("danger"); setTimeout(function () { b.dataset.armed = ""; if (b.isConnected) { b.classList.remove("danger"); b.innerHTML = ic("x", "ic s"); } }, 3000); return; }
@@ -385,6 +425,20 @@
     });
     inp.click();
   }
+
+  function copyText(text) {
+    var done = function () { toast("Link copied"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { toast(text); }); else toast(text);
+  }
+  // Live refresh: when a client works through their link, the team sees it without reloading.
+  setInterval(function () {
+    if (!me || document.hidden || !modal.hidden || Object.keys(dirty).length) return;
+    var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    var m = location.hash.match(/^#\/clients\/(\d+)/);
+    if (m && cur && String(cur.client.id) === m[1]) {
+      api("GET", "/api/clients/" + m[1]).then(function (r) { if (r.client.updated_at !== cur.client.updated_at || (r.share && cur.share && r.share.seen !== cur.share.seen)) { cur = r; paintClient(curTab, true); } }).catch(function () {});
+    } else if (/^(#\/clients)?\/?$/.test(location.hash) && document.getElementById("cl") && !listState.q) loadList();
+  }, 12000);
 
   function autoStatus(tr, i, to) {
     var d = cur.data[tr], st = d.status || (tr === "access" ? "none" : "not_started"), next = st;
