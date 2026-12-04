@@ -38,10 +38,11 @@ export async function getAll(path, token, fields, max = 5) {
 }
 
 export function loginUrl(redirect, state) {
-  const q = new URLSearchParams({
-    client_id: process.env.META_APP_ID, redirect_uri: redirect, state,
-    scope: SCOPES.join(","), response_type: "code",
-  });
+  const q = new URLSearchParams({ client_id: process.env.META_APP_ID, redirect_uri: redirect, state, response_type: "code" });
+  if (process.env.META_CONFIG_ID) { // Facebook Login for Business: permissions live in the saved configuration
+    q.set("config_id", process.env.META_CONFIG_ID);
+    q.set("override_default_response_type", "true");
+  } else q.set("scope", SCOPES.join(","));
   return `https://www.facebook.com/${VERSION}/dialog/oauth?${q}`;
 }
 

@@ -72,3 +72,7 @@ Pushes to `main` run the tests, rsync `index.html`, `package.json` and `server/`
 5. Push to `main`, or run the workflow by hand from the Actions tab. Delete `deploy_key` from your machine afterwards.
 
 Logs on the server: `journalctl -u aligned-checklist -f`.
+
+## Login configuration
+
+For a Business-type app using Facebook Login for Business, create a Configuration in the Meta dashboard that lists the permissions above, and set `META_CONFIG_ID` to its ID. Without `META_CONFIG_ID` the app asks for the permissions directly (classic Facebook Login).
