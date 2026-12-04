@@ -22,15 +22,10 @@ jobs:
           install -m 700 -d ~/.ssh
           echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-
-      - name: Diagnose host key
-        continue-on-error: true
-        run: |
-          echo "--- fingerprints saved in SSH_KNOWN_HOSTS"
-          ssh-keygen -lf ~/.ssh/known_hosts || true
-          echo "--- fingerprints the server presents"
-          ssh-keyscan -T 10 -p ${{ secrets.SSH_PORT || 22 }} ${{ secrets.SSH_HOST }} 2>/dev/null | ssh-keygen -lf - || echo "scan failed"
+          # Trust the server only if its ED25519 key matches this pinned fingerprint (public value).
+          ssh-keyscan -T 15 -t ed25519 -p ${{ secrets.SSH_PORT || 22 }} ${{ secrets.SSH_HOST }} > ~/.ssh/known_hosts 2>/dev/null
+          FP=$(ssh-keygen -lf ~/.ssh/known_hosts | awk '{print $2}')
+          test "$FP" = "SHA256:/9g158yK7Yj/p4q1o2Rs6CAEbV+6u+dPpmtXWSmBqP0" || { echo "Server host key does not match the pinned fingerprint. Stopping."; exit 1; }
 
       - name: Upload
         run: |
