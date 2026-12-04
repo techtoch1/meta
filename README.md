@@ -29,6 +29,10 @@ Server (one time): `deploy/setup.sh`, then `PORT=<free port>` in `/etc/aligned-c
 
 Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wal` and `-shm` files while running) and the `uploads/` folder with client documents. Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
 
+## Choosing the procedure
+
+Every client is created with a procedure: **Access recovery**, **Verification**, or **Both** (rarely needed), plus an optional safety health check. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedure and can be filtered by it. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept. Existing clients are given the procedures they were already using.
+
 ## Client links
 
 On a client's Overview tab, **Create client link** makes a private, unguessable link (`/c/<token>`) for that client only. Choose which sections it shows (access recovery, verification, health check) and how long it works (7, 30, 90 days or no expiry). The client, or the team together with the client in an online meeting, goes through the steps on that page: they can fill in details, tick steps, upload documents and press **Send my update to Aligned**. Everything lands on the client's profile straight away, shows a **Client update** badge on the client list until a team member clicks **Mark as reviewed**, and is written to the Activity history. Each step on the team page has **Copy client link to this step**, which opens the client page at that step.

@@ -63,7 +63,7 @@ test("client lifecycle: create, edit, sections, status log, notes, search, archi
   const { server, base } = await boot();
   const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
   assert.equal((await call(base, "POST", "/api/clients", { name: " " }, c)).status, 400);
-  const made = await call(base, "POST", "/api/clients", { name: "Acme Trading", contact_name: "Rita" }, c);
+  const made = await call(base, "POST", "/api/clients", { name: "Acme Trading", contact_name: "Rita", procedures: ["access", "verify", "health"] }, c);
   const id = made.json.client.id; assert.equal(made.status, 201);
   assert.equal((await call(base, "PUT", `/api/clients/${id}/data/verify`, { status: "bogus" }, c)).status, 400);
   assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hack`, {}, c)).status, 404);
@@ -86,7 +86,7 @@ test("client lifecycle: create, edit, sections, status log, notes, search, archi
 test("step changes are written to the history and not stored in the data", async () => {
   const { server, base } = await boot();
   const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
-  const id = (await call(base, "POST", "/api/clients", { name: "Acme" }, c)).json.client.id;
+  const id = (await call(base, "POST", "/api/clients", { name: "Acme", procedures: ["access", "verify", "health"] }, c)).json.client.id;
   await call(base, "PUT", `/api/clients/${id}/data/access`, { status: "investigating", steps: { 0: "active" }, _log: ["Access recovery, step 1: started", "x".repeat(500)] }, c);
   const got = (await call(base, "GET", `/api/clients/${id}`, null, c)).json;
   assert.equal(got.data.access._log, undefined);
@@ -103,7 +103,7 @@ async function upload(base, id, name, bytes, cookie, doc = "access:reg") {
 test("file uploads: store, list, download, validate, delete", async () => {
   const { server, base } = await boot({ maxFileBytes: 1000 });
   const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
-  const id = (await call(base, "POST", "/api/clients", { name: "Acme" }, c)).json.client.id;
+  const id = (await call(base, "POST", "/api/clients", { name: "Acme", procedures: ["access", "verify", "health"] }, c)).json.client.id;
   const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(100, 1)]);
   const up = await upload(base, id, "Registration ../x.pdf", pdf, c); assert.equal(up.status, 201);
   assert.equal((await upload(base, id, "run.exe", pdf, c)).status, 400);                       // type not allowed
@@ -141,8 +141,8 @@ async function pub(base, token, method, path, body, raw) {
 test("client links: create, public view, whitelist, uploads, submit, expiry, revoke", async () => {
   const { server, base } = await boot();
   const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
-  const id = (await call(base, "POST", "/api/clients", { name: "Acme", contact_name: "Rita" }, c)).json.client.id;
-  const other = (await call(base, "POST", "/api/clients", { name: "Other Co" }, c)).json.client.id;
+  const id = (await call(base, "POST", "/api/clients", { name: "Acme", contact_name: "Rita", procedures: ["access", "verify", "health"] }, c)).json.client.id;
+  const other = (await call(base, "POST", "/api/clients", { name: "Other Co", procedures: ["verify"] }, c)).json.client.id;
   assert.equal((await call(base, "POST", `/api/clients/${id}/share`, { tracks: [] }, c)).status, 400);
   const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["verify", "health"], days: 7 }, c)).json.share;
   assert.ok(sh.token.length >= 40); assert.deepEqual(sh.tracks, ["verify", "health"]);
@@ -192,4 +192,23 @@ test("every response carries an app version so open pages can reload after a dep
   const { server, base } = await boot();
   const a = await fetch(base + "/"), b = await fetch(base + "/api/me");
   assert.match(a.headers.get("x-app-version") || "", /^[0-9a-f]{12}$/); assert.equal(a.headers.get("x-app-version"), b.headers.get("x-app-version"));
+});
+
+test("each client has a procedure chosen up front and only that is shared", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  assert.equal((await call(base, "POST", "/api/clients", { name: "No choice" }, c)).status, 400);
+  assert.equal((await call(base, "POST", "/api/clients", { name: "Bad", procedures: ["nope"] }, c)).status, 400);
+  const made = await call(base, "POST", "/api/clients", { name: "Verify only", procedures: ["verify"] }, c);
+  const id = made.json.client.id; assert.deepEqual(made.json.client.procedures, ["verify"]);
+  // a link for a verification-only client can't include access recovery
+  assert.equal((await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["access"] }, c)).status, 400);
+  const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["access", "verify"] }, c)).json.share;
+  assert.deepEqual(sh.tracks, ["verify"]);
+  assert.deepEqual((await pub(base, sh.token, "GET", "")).json.tracks, ["verify"]);
+  // widening the procedures later does not silently widen the link
+  assert.equal((await call(base, "PATCH", `/api/clients/${id}`, { procedures: [] }, c)).status, 400);
+  const p = await call(base, "PATCH", `/api/clients/${id}`, { procedures: ["access", "verify"] }, c); assert.deepEqual(p.json.client.procedures, ["access", "verify"]);
+  assert.deepEqual((await pub(base, sh.token, "GET", "")).json.tracks, ["verify"]);
+  assert.ok((await call(base, "GET", `/api/clients/${id}`, null, c)).json.activity.some((a) => a.text.startsWith("Procedures set to")));
 });

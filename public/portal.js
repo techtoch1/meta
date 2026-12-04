@@ -95,9 +95,35 @@
     var tot = n - skip, pct = tot ? Math.round(done / tot * 100) : 0;
     return '<div class="progress"><div class="pbar"><i data-w="' + pct + '"></i></div><span>' + done + " of " + tot + " steps done</span></div>";
   }
+  var PROC = [["access", "Access recovery"], ["verify", "Verification"], ["health", "Health check"]], editProcs = false;
+  function procs() { return (cur && cur.client.procedures) || []; }
+  function has(tr) { return procs().indexOf(tr) >= 0; }
+  function procSelector(pre, sel) {
+    sel = sel || []; var main = has2(sel, "access") && has2(sel, "verify") ? "both" : has2(sel, "access") ? "access" : has2(sel, "verify") ? "verify" : "";
+    function has2(a, x) { return a.indexOf(x) >= 0; }
+    var opts2 = [["access", "Access recovery", "Get the client back into a Page they can’t control."], ["verify", "Verification", "Verify the business with Meta."], ["both", "Both", "Rarely needed. Shows both procedures."]];
+    return '<div class="procsel" role="radiogroup" aria-label="Procedure">' + opts2.map(function (o) { return '<label class="popt"><input type="radio" name="' + pre + '_main" value="' + o[0] + '"' + (main === o[0] ? " checked" : "") + '><span><b>' + o[1] + "</b><small>" + o[2] + "</small></span></label>"; }).join("") + "</div>" +
+      '<label class="chk"><input type="checkbox" id="' + pre + '_health"' + (has2(sel, "health") ? " checked" : "") + "> Also run the safety health check</label>";
+  }
+  function readProcs(pre) {
+    var r = document.querySelector('input[name="' + pre + '_main"]:checked'), out = [];
+    if (r) { if (r.value === "both") out.push("access", "verify"); else out.push(r.value); }
+    if (document.getElementById(pre + "_health") && document.getElementById(pre + "_health").checked) out.push("health");
+    return out;
+  }
+  function procPanel() {
+    var p = procs();
+    if (!p.length) return '<div class="panel next"><span class="lbl">First step</span><h2>What does this client need?</h2><p class="muted">Pick the procedure so the team only sees what applies. You can change it later.</p>' + procSelector("pc", []) + '<div class="toolbar"><button class="btn" data-act="saveprocs" data-pre="pc">Continue</button></div></div>';
+    if (editProcs) return '<div class="panel"><h2>Procedure</h2>' + procSelector("pc", p) + '<div class="toolbar"><button class="btn sm" data-act="saveprocs" data-pre="pc">Save</button><button class="btn plain sm" data-act="editprocs">Cancel</button></div><p class="muted small">Switching a procedure off hides it. Anything already entered is kept.</p></div>';
+    return '<div class="panel procbar"><span class="lbl">Procedure</span> ' + PROC.filter(function (x) { return has(x[0]); }).map(function (x) { return '<span class="chip info">' + x[1] + "</span>"; }).join(" ") + ' <button class="btn plain sm" data-act="editprocs">Change</button></div>';
+  }
+  function tabList() {
+    var t2 = [["overview", "Overview"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]);
+    if (has("access") || has("verify")) t2.push(["documents", "Documents"]); if (has("health")) t2.push(["health", "Health check"]); t2.push(["activity", "Activity"]); return t2;
+  }
   function nextAction() {
     var cand = null;
-    ["access", "verify"].forEach(function (tr) {
+    ["access", "verify"].filter(has).forEach(function (tr) {
       if (cand) return; var started = TRACKS[tr].steps.some(function (_, i) { return sst(tr, i) !== "todo"; }); if (!started) return;
       var n = TRACKS[tr].steps.length, i, pick = -1; for (i = 0; i < n; i++) if (sst(tr, i) === "active") { pick = i; break; }
       if (pick < 0) for (i = 0; i < n; i++) if (sst(tr, i) === "todo") { pick = i; break; }
@@ -140,7 +166,7 @@
   }
 
   /* ---------- clients list ---------- */
-  var listState = { q: "", archived: false, rows: [] };
+  var listState = { q: "", proc: "", archived: false, rows: [] };
   function viewClients() {
     root.innerHTML = shell("clients", '<div class="head"><div><p class="eyebrow">Clients</p><h1>Client access</h1></div><div class="actions"><button class="btn" data-act="newclient">' + ic("plus") + 'New client</button></div></div><div id="cl"><p class="muted">Loading…</p></div>');
     loadList();
@@ -148,10 +174,13 @@
   function loadList() {
     api("GET", "/api/clients?archived=" + (listState.archived ? 1 : 0)).then(function (r) { listState.rows = r.clients; paintList(); }).catch(function (e) { var c = document.getElementById("cl"); if (c) c.innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
   }
+  var PN = { access: "Access recovery", verify: "Verification", health: "Health check" };
+  function procNames(c) { return c.procedures ? c.procedures.filter(function (x) { return x !== "health"; }).map(function (x) { return PN[x]; }).join(" + ") || "Health check" : '<span class="chip warn">Not chosen</span>'; }
+  function statusChips(c) { if (!c.procedures) return '<span class="muted">—</span>'; var o = []; if (c.procedures.indexOf("access") >= 0) o.push(chip(ACCESS, c.access_status)); if (c.procedures.indexOf("verify") >= 0) o.push(chip(VERIFY, c.verify_status)); return o.length ? '<div class="chips">' + o.join("") + "</div>" : '<span class="muted">—</span>'; }
   function paintList() {
     var el = document.getElementById("cl"); if (!el) return;
     var rows = listState.rows, t = today(), q = listState.q.toLowerCase();
-    var shown = rows.filter(function (c) { return !q || (c.name + " " + c.contact_name + " " + c.email + " " + c.phone).toLowerCase().indexOf(q) >= 0; });
+    var shown = rows.filter(function (c) { return (!listState.proc || (c.procedures || []).indexOf(listState.proc) >= 0) && (!q || (c.name + " " + c.contact_name + " " + c.email + " " + c.phone).toLowerCase().indexOf(q) >= 0); });
     var needs = rows.filter(function (c) { return ["investigating", "requested", "claim"].indexOf(c.access_status) >= 0; }).length;
     var prog = rows.filter(function (c) { return ["gathering", "domain", "submitted"].indexOf(c.verify_status) >= 0; }).length;
     var ver = rows.filter(function (c) { return c.verify_status === "approved"; }).length;
@@ -159,22 +188,20 @@
     var over = rows.filter(function (c) { return c.review_date && c.review_date < t; }).length;
     var html = "";
     if (!listState.archived) html += '<div class="stats"><div class="stat info"><b>' + rows.length + "</b><span>Active clients</span></div><div class=\"stat " + (needs ? "bad" : "") + '"><b>' + needs + "</b><span>Need access help</span></div><div class=\"stat " + (prog ? "warn" : "") + '"><b>' + prog + "</b><span>Verification in progress</span></div><div class=\"stat ok\"><b>" + ver + "</b><span>Verified</span></div><div class=\"stat " + (upd ? "warn" : "") + '"><b>' + upd + "</b><span>Client updates to review</span></div><div class=\"stat " + (over ? "warn" : "") + '"><b>' + over + "</b><span>Reviews overdue</span></div></div>";
-    html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
+    html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><select id="pf" class="pfilter" aria-label="Filter by procedure"><option value="">All procedures</option><option value="access"' + (listState.proc === "access" ? " selected" : "") + '>Access recovery</option><option value="verify"' + (listState.proc === "verify" ? " selected" : "") + '>Verification</option></select><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
     if (!rows.length) html += '<div class="panel empty"><h2>' + (listState.archived ? "No archived clients" : "No clients yet") + "</h2><p>" + (listState.archived ? "Archived clients appear here." : "Add your first client to start tracking their access and verification.") + "</p>" + (listState.archived ? "" : '<button class="btn" data-act="newclient">' + ic("plus") + "New client</button>") + "</div>";
     else if (!shown.length) html += '<div class="panel empty"><h2>No match</h2><p>Nothing matches “' + esc(listState.q) + "”.</p></div>";
-    else html += '<div class="tablewrap"><table><thead><tr><th>Client</th><th>Access</th><th>Verification</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + shown.map(function (c) {
+    else html += '<div class="tablewrap"><table><thead><tr><th>Client</th><th>Procedure</th><th>Status</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + shown.map(function (c) {
       var h = c.health_answered ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " issue" + (c.health_issues > 1 ? "s" : "") + "</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>';
       var r = c.review_date ? '<span class="' + (c.review_date < t ? "chip bad" : "") + '">' + esc(fmtDate(c.review_date)) + "</span>" : '<span class="muted">Not set</span>';
-      return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td><div class="nm">' + esc(c.name) + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="sub">' + esc(c.contact_name || c.email || "") + "</div></td><td>" + chip(ACCESS, c.access_status) + "</td><td>" + chip(VERIFY, c.verify_status) + "</td><td>" + h + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
+      return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td><div class="nm">' + esc(c.name) + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="sub">' + esc(c.contact_name || c.email || "") + "</div></td><td>" + procNames(c) + "</td><td>" + statusChips(c) + "</td><td>" + (c.procedures && c.procedures.indexOf("health") >= 0 ? h : '<span class="muted">—</span>') + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
     }).join("") + "</tbody></table></div>";
     var focus = document.activeElement && document.activeElement.id === "sq", pos = focus ? document.activeElement.selectionStart : 0;
     el.innerHTML = html; if (focus) { var s = document.getElementById("sq"); s.focus(); s.setSelectionRange(pos, pos); }
   }
 
   /* ---------- client page ---------- */
-  var TABS = [["overview", "Overview"], ["access", "Access recovery"], ["verify", "Verification"], ["documents", "Documents"], ["health", "Health check"], ["activity", "Activity"]];
   function viewClient(id, tab) {
-    tab = TABS.some(function (t) { return t[0] === tab; }) ? tab : "overview";
     if (cur && String(cur.client.id) === String(id)) {
       if (tab !== "activity" && tab !== "overview") return paintClient(tab);
       return flushAll().then(function () { return api("GET", "/api/clients/" + id); }).then(function (r) { cur = r; paintClient(tab); }).catch(function () { paintClient(tab); });
@@ -182,11 +209,11 @@
     root.innerHTML = shell("clients", '<p class="muted">Loading…</p>');
     api("GET", "/api/clients/" + id).then(function (r) { cur = r; paintClient(tab); }).catch(function (e) { root.innerHTML = shell("clients", '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="err">' + esc(e.message) + "</div>"); });
   }
-  function headChips() { return chip(ACCESS, (cur.data.access || {}).status || "none") + " " + chip(VERIFY, (cur.data.verify || {}).status || "not_started"); }
+  function headChips() { var o = []; if (has("access")) o.push(chip(ACCESS, (cur.data.access || {}).status || "none")); if (has("verify")) o.push(chip(VERIFY, (cur.data.verify || {}).status || "not_started")); return o.length ? o.join(" ") : '<span class="chip warn">Procedure not chosen</span>'; }
   function paintClient(tab, keep) {
-    var c = cur.client; curTab = tab; var sy = window.scrollY;
+    var c = cur.client, tl = tabList(); if (!tl.some(function (x) { return x[0] === tab; })) tab = "overview"; curTab = tab; var sy = window.scrollY;
     var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions" id="chips">' + headChips() + "</div></div>" +
-      '<div class="tabs" role="tablist">' + TABS.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab" class="cp">' + T[tab]() + "</div>";
+      '<div class="tabs" role="tablist">' + tl.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab" class="cp">' + T[tab]() + "</div>";
     root.innerHTML = shell("clients", inner); document.querySelectorAll(".pbar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); window.scrollTo(0, keep ? sy : 0);
   }
   function savedBar() { return '<div class="head head-s"><span class="muted small">Changes save automatically.</span><span class="saved" id="saved" role="status"></span></div>'; }
@@ -205,26 +232,26 @@
     return '<div class="panel next upd"><span class="lbl">Client update</span><h2>' + esc(cur.client.contact_name || "The client") + " sent an update " + ago(cl.submitted) + '</h2><p class="muted">' + ticks + " step" + (ticks === 1 ? "" : "s") + " ticked, " + nf + " file" + (nf === 1 ? "" : "s") + " uploaded. Check the steps and documents, then mark it as reviewed.</p><button class=\"btn\" data-act=\"ackclient\">Mark as reviewed</button></div>";
   }
   function sharePanel() {
-    var s = cur.share, tr = s ? s.tracks : ["access", "verify", "health"];
-    var boxes = [["access", "Access recovery"], ["verify", "Verification"], ["health", "Health check"]].map(function (x) { return '<label class="chk"><input type="checkbox" class="sh-track" value="' + x[0] + '"' + (tr.indexOf(x[0]) >= 0 ? " checked" : "") + "> " + x[1] + "</label>"; }).join("");
+    var s = cur.share, tr = s ? s.tracks : procs();
+    var multi = procs().length > 1, boxes = !multi ? "" : PROC.filter(function (x) { return has(x[0]); }).map(function (x) { return '<label class="chk"><input type="checkbox" class="sh-track" value="' + x[0] + '"' + (tr.indexOf(x[0]) >= 0 ? " checked" : "") + "> " + x[1] + "</label>"; }).join("");
     var days = '<div class="field"><label for="sh_days">Link works for</label><select id="sh_days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="0">No expiry</option></select></div>';
-    if (!s) return '<div class="panel"><h2>Client link</h2><p class="muted">Create a private link for this client. They can open it on their own, or you can open it with them in a meeting and go through the steps together. Everything they tick, type or upload appears on this profile.</p><div class="lbl">Sections to include</div><div class="chkrow">' + boxes + "</div>" + days + '<button class="btn" data-act="sharecreate">Create client link</button></div>';
+    if (!s) return '<div class="panel"><h2>Client link</h2><p class="muted">Create a private link for this client. They can open it on their own, or you can open it with them in a meeting and go through the steps together. Everything they tick, type or upload appears on this profile.</p>' + (multi ? '<div class="lbl">Sections to include</div><div class="chkrow">' + boxes + "</div>" : "") + days + '<button class="btn" data-act="sharecreate">Create client link</button></div>';
     return '<div class="panel"><h2>Client link</h2><p class="muted">Anyone with this link can see and fill in the sections below for this client only. Send it privately, for example on WhatsApp.</p><div class="copyrow"><code>' + esc(shareUrl()) + '</code><button class="btn sm" data-act="sharecopy">Copy link</button><a class="btn ghost sm" href="' + esc(shareUrl()) + '" target="_blank" rel="noopener">Open as client ' + ic("ext", "ic s") + "</a></div>" +
-      '<p class="muted small linfo">' + (s.expires ? "Expires " + fmtDate(s.expires.slice(0, 10)) : "Never expires") + " · " + (s.seen ? "Last opened " + ago(s.seen) : "Not opened yet") + '</p><div class="lbl">Sections included</div><div class="chkrow">' + boxes + '</div><div class="toolbar"><button class="btn plain sm" data-act="sharesave">Save sections</button><button class="btn plain sm" data-act="sharenew">Make a new link (stops the old one)</button><button class="btn danger sm" data-act="shareoff">Turn link off</button></div></div>';
+      '<p class="muted small linfo">' + (s.expires ? "Expires " + fmtDate(s.expires.slice(0, 10)) : "Never expires") + " · " + (s.seen ? "Last opened " + ago(s.seen) : "Not opened yet") + '</p>' + (multi ? '<div class="lbl">Sections included</div><div class="chkrow">' + boxes + '</div>' : "") + '<div class="toolbar">' + (multi ? '<button class="btn plain sm" data-act="sharesave">Save sections</button>' : "") + '<button class="btn plain sm" data-act="sharenew">Make a new link (stops the old one)</button><button class="btn danger sm" data-act="shareoff">Turn link off</button></div></div>';
   }
   function banner(icon, title, lead) { return '<div class="tone"><span class="tic">' + ic(icon, "ic xl") + "</span><div><h2>" + esc(title) + "</h2><p>" + esc(lead) + "</p></div></div>"; }
   var T = {
     overview: function () {
-      var c = cur.client, d = cur.data, h = d.health && d.health.answers ? Object.keys(d.health.answers).filter(function (k) { return d.health.answers[k]; }).length : 0;
-      var f = function (k, l, t) { return '<div class="field"><label for="o_' + k + '">' + l + '</label><input id="o_' + k + '" type="' + (t || "text") + '" data-o="' + k + '" value="' + esc(c[k] || "") + '"></div>'; };
+      var c = cur.client, d = cur.data, p = procs(), h = d.health && d.health.answers ? Object.keys(d.health.answers).filter(function (k) { return d.health.answers[k]; }).length : 0;
+      var f = function (k, l, ty) { return '<div class="field"><label for="o_' + k + '">' + l + '</label><input id="o_' + k + '" type="' + (ty || "text") + '" data-o="' + k + '" value="' + esc(c[k] || "") + '"></div>'; };
       var na = nextAction(), nxt = na ? '<div class="panel next"><span class="lbl">Next action</span><h2>' + esc(TRACKS[na.tr].name) + ", step " + (na.i + 1) + ": " + esc(TRACKS[na.tr].steps[na.i].t) + '</h2><p class="muted">' + esc(TRACKS[na.tr].steps[na.i].why) + '</p><button class="btn" data-act="openstep" data-track="' + na.tr + '" data-i="' + na.i + '">' + (na.active ? "Continue this step" : "Start this step") + "</button></div>"
-        : '<div class="panel next"><span class="lbl">Next action</span><h2>Nothing started yet</h2><p class="muted">Choose what this client needs. Each track walks you through it step by step.</p><div class="toolbar"><a class="btn" href="#/clients/' + c.id + '/access">Start access recovery</a><a class="btn ghost" href="#/clients/' + c.id + '/verify">Start verification</a></div></div>';
-      return updBanner() + sharePanel() + nxt + '<div class="summary"><div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + '</div><div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + '</div><div class="panel"><span class="lbl">Health check</span>' +
-        (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div></div>" +
-        '<div class="panel"><h2>Client details</h2><div class="grid2">' + f("name", "Business name") + f("country", "Country") + f("contact_name", "Contact person") + f("contact_role", "Their role") + f("phone", "Phone") + f("email", "Email", "email") + f("review_date", "Next review date", "date") + "</div>" +
-        '<div class="field"><label for="o_notes">Notes</label><textarea id="o_notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn" data-act="savedetails">Save details</button>' +
-        '<button class="btn danger" data-act="archive">' + (c.archived ? "Restore client" : "Archive client") + '</button></div></div>' +
-        '<div class="panel"><h2>Send the client the guide</h2><p class="muted">A plain-language walkthrough clients can follow themselves, with direct links into Meta.</p><div class="copyrow"><code>' + esc(location.origin + "/guide") + '</code><button class="btn ghost sm" data-act="copyguide">Copy link</button><a class="btn plain sm" href="/guide" target="_blank" rel="noopener">Open ' + ic("ext", "ic s") + "</a></div></div>";
+        : '<div class="panel next"><span class="lbl">Next action</span><h2>Nothing started yet</h2><p class="muted">Open the procedure and start the first step.</p><div class="toolbar">' + PROC.filter(function (x) { return has(x[0]); }).map(function (x, i) { return '<a class="btn' + (i ? " ghost" : "") + '" href="#/clients/' + c.id + "/" + x[0] + '">' + (x[0] === "health" ? "Run the health check" : "Start " + x[1].toLowerCase()) + "</a>"; }).join("") + "</div></div>";
+      var summary = '<div class="summary">' + (has("access") ? '<div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + "</div>" : "") + (has("verify") ? '<div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + "</div>" : "") +
+        (has("health") ? '<div class="panel"><span class="lbl">Health check</span>' + (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div>" : "") + "</div>";
+      var details = '<div class="panel"><h2>Client details</h2><div class="grid2">' + f("name", "Business name") + f("country", "Country") + f("contact_name", "Contact person") + f("contact_role", "Their role") + f("phone", "Phone") + f("email", "Email", "email") + f("review_date", "Next review date", "date") + "</div>" +
+        '<div class="field"><label for="o_notes">Notes</label><textarea id="o_notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn" data-act="savedetails">Save details</button><button class="btn danger" data-act="archive">' + (c.archived ? "Restore client" : "Archive client") + "</button></div></div>";
+      var guide = '<div class="panel"><h2>Send the client the guide</h2><p class="muted">A plain-language walkthrough clients can follow themselves, with direct links into Meta.</p><div class="copyrow"><code>' + esc(location.origin + "/guide") + '</code><button class="btn ghost sm" data-act="copyguide">Copy link</button><a class="btn plain sm" href="/guide" target="_blank" rel="noopener">Open ' + ic("ext", "ic s") + "</a></div></div>";
+      return updBanner() + procPanel() + (p.length ? nxt + summary + sharePanel() : "") + details + (p.length ? guide : "");
     },
     access: function () {
       var a = cur.data.access || {}, tk = a.tickets || [];
@@ -241,9 +268,9 @@
     },
     documents: function () {
       var total = 0, have = 0, html = "";
-      ["access", "verify"].forEach(function (tr) { TRACKS[tr].docs.forEach(function (d) { total++; if (dst(tr, d[0]) === "have") have++; }); });
+      ["access", "verify"].filter(has).forEach(function (tr) { TRACKS[tr].docs.forEach(function (d) { total++; if (dst(tr, d[0]) === "have") have++; }); });
       html += savedBar() + '<div class="summary"><div class="panel"><span class="lbl">Documents received</span><b class="big">' + have + " of " + total + '</b></div></div>';
-      ["access", "verify"].forEach(function (tr) {
+      ["access", "verify"].filter(has).forEach(function (tr) {
         html += '<div class="panel"><h2>' + TRACKS[tr].name + "</h2>" + TRACKS[tr].docs.map(function (d) {
           var si = -1; TRACKS[tr].steps.forEach(function (s, i) { if (s.docs && s.docs.indexOf(d[0]) >= 0) si = i; });
           return docRow(tr, d[0]).replace('<div class="d">' + esc(d[2]) + "</div>", '<div class="d">' + esc(d[2]) + (si >= 0 ? " Needed for step " + (si + 1) + "." : "") + "</div>");
@@ -308,6 +335,7 @@
   document.addEventListener("input", function (e) {
     var t = e.target;
     if (t.id === "sq") { listState.q = t.value; paintList(); return; }
+    if (t.id === "pf") { listState.proc = t.value; paintList(); return; }
     if (t.dataset && t.dataset.s && t.type !== "checkbox" && t.type !== "radio") { var d = cur.data; d[t.dataset.s] = d[t.dataset.s] || {}; setPath(d[t.dataset.s], t.dataset.k, t.value); touch(t.dataset.s); }
   });
   document.addEventListener("change", function (e) {
@@ -327,13 +355,18 @@
     else if (act === "togglearch") { listState.archived = !listState.archived; loadList(); }
     else if (act === "newclient") {
       var rd = new Date(); rd.setMonth(rd.getMonth() + 6);
-      openModal("<h2>New client</h2><div id=\"me\"></div>" + mf("nc_name", "Business name", "text", "", "required") + '<div class="grid2">' + mf("nc_contact", "Contact person") + mf("nc_role", "Their role") + mf("nc_phone", "Phone") + mf("nc_email", "Email", "email") + mf("nc_country", "Country") + mf("nc_review", "Next review date", "date", rd.toISOString().slice(0, 10)) + '</div><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" data-act="createclient">Create client</button></div>');
+      openModal("<h2>New client</h2><div id=\"me\"></div>" + mf("nc_name", "Business name", "text", "", "required") + '<div class="grid2">' + mf("nc_contact", "Contact person") + mf("nc_role", "Their role") + mf("nc_phone", "Phone") + mf("nc_email", "Email", "email") + mf("nc_country", "Country") + mf("nc_review", "Next review date", "date", rd.toISOString().slice(0, 10)) + '</div><div class="lbl">What does this client need?</div>' + procSelector("nc", []) + '<div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" data-act="createclient">Create client</button></div>');
     }
     else if (act === "createclient") {
-      api("POST", "/api/clients", { name: $id("nc_name").value, contact_name: $id("nc_contact").value, contact_role: $id("nc_role").value, phone: $id("nc_phone").value, email: $id("nc_email").value, country: $id("nc_country").value, review_date: $id("nc_review").value })
+      api("POST", "/api/clients", { name: $id("nc_name").value, contact_name: $id("nc_contact").value, contact_role: $id("nc_role").value, phone: $id("nc_phone").value, email: $id("nc_email").value, country: $id("nc_country").value, review_date: $id("nc_review").value, procedures: readProcs("nc") })
         .then(function (r) { closeModal(); cur = null; location.hash = "#/clients/" + r.client.id + "/overview"; }).catch(function (x) { $id("me").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
     }
     else if (act === "closemodal") closeModal();
+    else if (act === "editprocs") { editProcs = !editProcs; paintClient("overview", true); }
+    else if (act === "saveprocs") {
+      var pr = readProcs(b.dataset.pre); if (!pr.some(function (x) { return x === "access" || x === "verify"; }) && !pr.length) { toast("Pick access recovery, verification or both."); return; }
+      api("PATCH", "/api/clients/" + cur.client.id, { procedures: pr }).then(function () { return api("GET", "/api/clients/" + cur.client.id); }).then(function (r) { cur = r; editProcs = false; paintClient("overview", true); toast("Procedure saved"); }).catch(fail);
+    }
     else if (act === "savedetails") {
       var body = {}; document.querySelectorAll("[data-o]").forEach(function (i) { body[i.dataset.o] = i.value; });
       api("PATCH", "/api/clients/" + cur.client.id, body).then(function (r) { cur.client = r.client; toast("Details saved"); }).catch(fail);
@@ -348,7 +381,7 @@
     else if (act === "sharecreate" || act === "sharenew") {
       var tr2 = Array.prototype.map.call(document.querySelectorAll(".sh-track:checked"), function (i) { return i.value; });
       if (act === "sharenew" && b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Click again to confirm"; setTimeout(function () { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Make a new link (stops the old one)"; } }, 3500); return; }
-      api("POST", "/api/clients/" + cur.client.id + "/share", { tracks: tr2, days: Number((document.getElementById("sh_days") || {}).value || 30) }).then(function (r) { cur.share = r.share; paintClient("overview", true); toast("Client link ready"); }).catch(fail);
+      api("POST", "/api/clients/" + cur.client.id + "/share", { tracks: tr2.length ? tr2 : procs(), days: Number((document.getElementById("sh_days") || {}).value || 30) }).then(function (r) { cur.share = r.share; paintClient("overview", true); toast("Client link ready"); }).catch(fail);
     }
     else if (act === "sharesave") {
       var tr3 = Array.prototype.map.call(document.querySelectorAll(".sh-track:checked"), function (i) { return i.value; });

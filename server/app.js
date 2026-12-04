@@ -16,6 +16,9 @@ const SECTIONS = ["access", "verify", "health", "client"];
 const DOCS = { access: ["id", "reg", "bill", "mail", "auth", "note"], verify: ["vreg", "vbill", "vphone", "vsite", "vmail"] };
 const DOC_LABEL = { id: "ID", reg: "Commercial registration", bill: "Utility bill", mail: "Work email", auth: "Proof of authority", note: "Statement about the former admin", vreg: "Commercial registration", vbill: "Utility bill or bank statement", vphone: "Business phone", vsite: "Website", vmail: "Work email" };
 const TRACKS = ["access", "verify", "health"];
+const TRACK_NAME = { access: "Access recovery", verify: "Verification", health: "Health check" };
+const normProcs = (v) => (Array.isArray(v) ? TRACKS.filter((t) => v.includes(t)) : []);
+const parseProcs = (c) => { try { return c.procedures ? JSON.parse(c.procedures) : null; } catch { return null; } };
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 const now = () => new Date().toISOString();
 const VERSION = crypto.createHash("sha1").update(["portal.js", "portal.css", "client.js", "client.css"].map((f) => { try { return fs.readFileSync(path.join(root, "public", f)); } catch { return ""; } }).join("|")).digest("hex").slice(0, 12);
@@ -79,7 +82,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     const data = JSON.parse(c.data || "{}");
     const answers = (data.health && data.health.answers) || {};
     return {
-      id: c.id, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, email: c.email, country: c.country,
+      id: c.id, procedures: parseProcs(c), name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, email: c.email, country: c.country,
       review_date: c.review_date, notes: c.notes, archived: !!c.archived, created_at: c.created_at, updated_at: c.updated_at,
       access_status: (data.access && data.access.status) || "none", verify_status: (data.verify && data.verify.status) || "not_started",
       client_update: !!(data.client && data.client.submitted && (!data.client.acked || data.client.acked < data.client.submitted)), share_active: !!(c.share_token && (!c.share_expires || c.share_expires > now())),
@@ -140,7 +143,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     if (!m[2] && method === "GET") {
       if (!c.share_seen || Date.now() - Date.parse(c.share_seen) > 60000) q("UPDATE clients SET share_seen = ? WHERE id = ?").run(now(), id);
       const a = data.access || {}, v = data.verify || {}, h = data.health || {}, cl = data.client || {};
-      return json(200, { client: { name: c.name, contact: c.contact_name }, tracks: JSON.parse(c.share_tracks || JSON.stringify(TRACKS)), expires: c.share_expires,
+      return json(200, { client: { name: c.name, contact: c.contact_name }, tracks: JSON.parse(c.share_tracks || JSON.stringify(TRACKS)).filter((t) => (parseProcs(c) || TRACKS).includes(t)), expires: c.share_expires,
         access: { steps: a.steps || {}, who: a.who || "", contact: a.contact || "", page: a.page || "", docs: a.docs || {} },
         verify: { steps: v.steps || {}, details: v.details || {}, docs: v.docs || {} }, health: { answers: h.answers || {}, notes: h.notes || {} },
         input: { steps: cl.steps || {}, submitted: cl.submitted || null }, files: files() });
@@ -248,9 +251,10 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     }
     if (p === "/api/clients" && method === "POST") {
       const b = await body(req), name = str(b.name, 200); if (!name) throw bad("Enter the client’s business name.");
-      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t);
-      log(r.lastInsertRowid, me.id, "event", "Client created");
+      const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose what this client needs: access recovery, verification, or both.");
+      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs));
+      log(r.lastInsertRowid, me.id, "event", "Client created for " + procs.map((x) => TRACK_NAME[x].toLowerCase()).join(" and "));
       return json(201, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(r.lastInsertRowid)) });
     }
     if ((m = p.match(/^\/api\/clients\/(\d+)(?:\/(data\/(\w+)|notes|files|share))?$/))) {
@@ -269,7 +273,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       if (m[2] === "share") {
       if (method === "DELETE") { q("UPDATE clients SET share_token = NULL, share_expires = NULL, share_seen = NULL WHERE id = ?").run(id); log(id, me.id, "event", "Client link turned off"); return json(200, { ok: true }); }
       if (method === "POST" || method === "PUT") {
-        const b = await body(req), tracks = Array.isArray(b.tracks) ? TRACKS.filter((t) => b.tracks.includes(t)) : JSON.parse(c.share_tracks || JSON.stringify(TRACKS));
+        const b = await body(req), allowed = parseProcs(c) || TRACKS, tracks = (Array.isArray(b.tracks) ? TRACKS.filter((t) => b.tracks.includes(t)) : JSON.parse(c.share_tracks || JSON.stringify(allowed))).filter((t) => allowed.includes(t));
         if (!tracks.length) throw bad("Choose at least one section to share.");
         const days = [0, 7, 30, 90].includes(Number(b.days)) ? Number(b.days) : 30, exp = days ? new Date(Date.now() + days * 86400000).toISOString() : null;
         if (method === "POST" || !c.share_token) {
@@ -287,6 +291,10 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
         const name = f("name", 200); if (!name) throw bad("The business name can’t be empty.");
         q("UPDATE clients SET name=?,contact_name=?,contact_role=?,phone=?,email=?,country=?,review_date=?,notes=?,archived=?,updated_at=? WHERE id=?")
           .run(name, f("contact_name", 200), f("contact_role", 200), f("phone", 100), f("email", 200), f("country", 100), f("review_date", 10), f("notes", 5000), b.archived === undefined ? c.archived : b.archived ? 1 : 0, now(), id);
+        if (b.procedures !== undefined) {
+          const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose at least one procedure.");
+          if (JSON.stringify(procs) !== JSON.stringify(parseProcs(c))) { q("UPDATE clients SET procedures = ? WHERE id = ?").run(JSON.stringify(procs), id); log(id, me.id, "event", "Procedures set to: " + procs.map((x) => TRACK_NAME[x]).join(", ")); }
+        }
         if (b.archived !== undefined && !!b.archived !== !!c.archived) log(id, me.id, "event", b.archived ? "Client archived" : "Client restored");
         return json(200, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(id)) });
       }

@@ -229,3 +229,12 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .head { margin-bottom: 18px; } h1 { font-size: 26px; }
 .tabs { margin-bottom: 18px; } .tabs a { padding: 9px 14px; font-size: 15px; }
 @media (max-width: 700px) { .cp .docrow { grid-template-columns: 32px minmax(0, 1fr); } .cp .docrow .seg { grid-column: 1 / -1; } .dicon { width: 32px; height: 32px; } .cp .stepcard .sb { padding: 2px 14px 14px 14px; } }
+
+/* ---------- procedure choice ---------- */
+.procsel { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 10px 0 12px; }
+.popt { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; border: 2px solid var(--border); padding: 12px 14px; cursor: pointer; background: var(--surface); align-items: start; }
+.popt:hover { border-color: var(--accent); } .popt:has(input:checked) { border-color: var(--accent); background: var(--tint); }
+.popt input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--poseidon); } .popt b { display: block; font-size: 15px; } .popt small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; margin-top: 2px; }
+.procbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 16px; } .procbar .lbl { margin-right: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .pfilter { width: auto; min-width: 170px; min-height: 36px; padding: 4px 10px; }
+.dialog .lbl { display: block; margin: 8px 0 0; }

@@ -36,7 +36,15 @@ export function openDb(file) {
   `);
   const addCol = (table, col, def) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); };
   addCol("files", "by_client", "INTEGER NOT NULL DEFAULT 0");
+  addCol("clients", "procedures", "TEXT");
   addCol("clients", "share_token", "TEXT"); addCol("clients", "share_expires", "TEXT"); addCol("clients", "share_tracks", "TEXT"); addCol("clients", "share_seen", "TEXT");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS clients_share ON clients(share_token) WHERE share_token IS NOT NULL");
+  // Existing clients get the procedures they already use (inferred once from their data).
+  for (const r of db.prepare("SELECT id, data FROM clients WHERE procedures IS NULL").all()) {
+    let x = {}; try { x = JSON.parse(r.data || "{}"); } catch {}
+    const used = (s) => s && (Object.values(s.steps || {}).some((v) => v && v !== "todo") || (s.status && s.status !== "none" && s.status !== "not_started"));
+    const p = [used(x.access) && "access", used(x.verify) && "verify", x.health && Object.values(x.health.answers || {}).some(Boolean) && "health"].filter(Boolean);
+    if (p.length) db.prepare("UPDATE clients SET procedures = ? WHERE id = ?").run(JSON.stringify(p), r.id);
+  }
   return db;
 }
