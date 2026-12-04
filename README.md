@@ -2,7 +2,7 @@
 
 A team portal for tracking each client's Meta access and verification, plus a public step-by-step guide clients can follow themselves.
 
-- **`/`** is the team portal. Sign-in required. Team members create clients, record assets and IDs, track access recovery (steps, documents, ticket log), verification, a health check, and notes. Admins manage the team.
+- **`/`** is the team portal. Sign-in required. Team members create clients, track access recovery (steps, documents, ticket log), verification, a health check, and notes. Admins manage the team.
 - **`/guide`** is the public, plain-language guide for clients. No login.
 
 No packages to install. It needs Node 22 or newer (uses the built-in SQLite). Data lives in one file, `data.db`.

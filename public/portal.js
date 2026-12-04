@@ -28,34 +28,33 @@
   function chip(list, v) { var x = list.filter(function (a) { return a[0] === v; })[0] || list[0]; return '<span class="chip ' + x[2] + '">' + esc(x[1]) + "</span>"; }
   function opts(list, v) { return list.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === v ? " selected" : "") + ">" + esc(a[1]) + "</option>"; }).join(""); }
 
-  var ASSETS = ["Business Portfolio", "Facebook Page", "Instagram account", "Ad account(s)", "WhatsApp account", "WhatsApp number(s)", "Pixel / dataset", "Verified domain", "Product catalog", "Other"];
   var WHO = { client: ["Client does this", "info"], aligned: ["Aligned does this", "none"], both: ["Together", "warn"] };
   var BS = "https://business.facebook.com/settings", HELP = "https://www.facebook.com/business/help";
   var WHOSET = { former: "a former employee", agency: "an agency or freelancer", developer: "our website developer", family: "a family member or friend" };
   function ctx() { var c = cur.client, a = cur.data.access || {}; return { client: c.name, contact: c.contact_name, page: a.page, who: WHOSET[a.who] || "someone outside our team" }; }
   var TRACKS = {
     access: { name: "Access recovery", list: ACCESS,
-      docs: [["id", "Government ID of the claimant", "Name must match the Facebook profile submitting the claim."], ["reg", "Commercial registration", "It must show the legal business name."], ["bill", "Utility bill or official document", "Business name and address, recent."], ["mail", "Company-domain email for the claimant", "Ideally on a domain verified in the portfolio."], ["auth", "Proof the claimant is authorised", "The owner, or a signed authorisation letter on company letterhead."], ["note", "Statement about the former admin", "Who they were and when they left, for example “left the company in March 2024”."]],
+      docs: [["id", "Your ID (passport or national ID)", "The name must match the name on the Facebook profile making the claim.", "id"], ["reg", "Commercial registration", "It must show your company’s full legal name.", "building"], ["bill", "A recent utility bill or official letter", "It must show the business name and address.", "doc"], ["mail", "A work email on your company website", "For example name@yourcompany.com, not Gmail.", "mail"], ["auth", "Proof you are allowed to act for the company", "You are the owner, or you hold a signed letter on company letterhead.", "users"], ["note", "A short note about the person who had access", "Who they were and when they left, for example “left the company in March 2024”.", "doc"]],
       steps: [
-        { t: "Record the asset IDs", who: "aligned", why: "Meta support can’t act on a claim without IDs. Write down the Page name, link and ID, plus any Business Portfolio, ad account and WhatsApp IDs.", tab: ["assets", "Open the Assets tab"] },
-        { t: "Find out who the current admin is", who: "both", why: "Check the Page’s transparency section. Ask the client about former staff, past agencies, the web developer and family members. Search the client’s company mailboxes for old emails from facebookmail.com that show role invitations.", path: ["Page", "About", "Page transparency"] },
-        { t: "Ask the admin to re-add the client, or send an access request", who: "both", why: "Most cases are solved here, without contacting Meta. From the client’s own business account, request access to the Page. Any active admin receives the request.", path: ["Business settings", "Accounts", "Pages", "Add", "Request access"], link: ["Open Business Settings", BS],
+        { t: "Write down your Page details", who: "aligned", why: "The Page name, its web address (the link you see in your browser) and, if you can find it, the Page ID. Enter the link or ID in “Page link or ID” above." },
+        { t: "Try to find who the current admin is", who: "both", why: "Ask former staff, old agencies and your web developer. Search your company email for old messages from facebookmail.com about Page roles.", path: ["Page", "About", "Page transparency"] },
+        { t: "Try asking for access first", who: "both", why: "Send a request from your own business account. Any active admin receives it.", path: ["Business settings", "Accounts", "Pages", "Add", "Request access"], link: ["Open Business Settings", BS],
           tpl: function (x) { return "Hi [their name],\n\nWe are getting full control of " + x.client + "’s Facebook and Instagram business pages" + (x.page ? " (" + x.page + ")" : "") + ", which " + x.who + " set up. Could you please:\n\n1. Open the Page and go to Settings, then Page access.\n2. Add [name of the person who will manage it] with full control.\n3. Tell us once it’s done.\n\nThank you."; } },
-        { t: "Prepare the claimant’s profile", who: "client", why: "The claim must come from the owner or an authorised representative, not from Aligned. Their Facebook profile needs their real name, two-step login turned on, and no restrictions." },
-        { t: "Collect the documents", who: "both", why: "Names and addresses must be identical across every document, down to the spelling.", docs: ["id", "reg", "bill", "mail", "auth", "note"] },
-        { t: "Submit the claim to Meta support", who: "client", why: "Use the page-access or admin-dispute route. Include the IDs and a short explanation. Aligned prepares everything, but the claim has to be sent from the claimant’s own profile.", link: ["Open Meta Business Help Centre", HELP],
+        { t: "Prepare the owner’s Facebook profile", who: "client", why: "The claim must come from the owner or an authorised person, with their real name, two-step login on, and no restrictions. Aligned can prepare everything, but we can’t submit it for you: Meta only accepts it from you." },
+        { t: "Collect the documents below", who: "both", why: "Names and addresses must be identical on every document, down to the spelling.", docs: ["id", "reg", "bill", "mail", "auth", "note"] },
+        { t: "Submit the claim to Meta support", who: "client", why: "Include your IDs and a short explanation of what happened. Aligned will give you the exact text to paste.", link: ["Open Meta Business Help Centre", HELP],
           tpl: function (x) { return "Hello,\n\nI am the [owner / authorised representative] of " + x.client + ". The Facebook Page " + (x.page || "[Page link]") + " was set up by " + x.who + " who no longer works with us (left in [month and year]). We can’t reach them, and nobody at our company has admin access any more.\n\nI am attaching our commercial registration, my government ID and proof that I am authorised to act for the company. Please give my profile ([link to my Facebook profile]) admin access to the Page.\n\nThank you,\n[Name]\n" + x.client; } },
-        { t: "Follow up until it is resolved", who: "aligned", why: "Tickets are often closed automatically. Reopen them, log every ticket in the log below, and escalate through ad-account or Meta Verified support if available." },
-        { t: "Lock it down once access is back", who: "both", why: "Add a backup admin, turn on two-step login for every admin, use a company email, and move the assets into the client’s own business account. Then run the Health check tab.", path: ["Business settings", "People", "Add"], link: ["Open Business Settings", BS], tab: ["health", "Open the Health check"] }
+        { t: "Follow up until it is resolved", who: "aligned", why: "Tickets are often closed automatically. Reopen them, and keep a note of every ticket number and date in the log below." },
+        { t: "Lock it down once you are back in", who: "both", why: "Add a backup admin, turn on two-step login, and move the Page into your company’s business account. Then run the Health check tab.", path: ["Business settings", "People", "Add"], link: ["Open Business Settings", BS], tab: ["health", "Open the Health check"] }
       ] },
     verify: { name: "Verification", list: VERIFY,
-      docs: [["vreg", "Commercial registration", "It must show the legal business name."], ["vbill", "Utility bill or bank statement", "Business name and address, recent."], ["vphone", "A phone number in the business’s name", "One that can receive a call or text."], ["vsite", "Website with business name and contact details", "It should look like a real business."], ["vmail", "Work email on the website’s domain", "For example name@company.com, not Gmail."]],
+      docs: [["vreg", "Commercial registration", "Shows your legal business name.", "building"], ["vbill", "A recent utility bill or bank statement", "Shows your business name and address.", "doc"], ["vphone", "A phone number in the business’s name", "One that can receive a call or text.", "phone"], ["vsite", "A website with your business name and contact details", "It should look like a real business.", "globe"], ["vmail", "A work email on your website’s address", "For example name@yourcompany.com.", "mail"]],
       steps: [
-        { t: "Gather the business papers", who: "client", why: "Have everything ready before starting. It saves days.", docs: ["vreg", "vbill", "vphone", "vsite", "vmail"] },
-        { t: "Make every detail match exactly", who: "both", why: "The most common reason Meta says no is a small difference between documents. Fill in the details card below and use those exact words on the papers, in Business info and on the website." },
-        { t: "Add the website domain to the business account", who: "aligned", why: "This proves the website belongs to the client. Add a DNS TXT record on the client’s domain (Aligned can add it) and note it below.", path: ["Business settings", "Brand safety", "Domains", "Add"], link: ["Open Business Settings", BS] },
-        { t: "Start the verification in Meta", who: "both", why: "Meta walks through uploading the papers. Type the details exactly as on the documents.", path: ["Business settings", "Security Center", "Start verification"], link: ["Open Business Settings", BS] },
-        { t: "Record Meta’s decision", who: "aligned", why: "Meta replies by email, often within a few days but sometimes longer. If it says no, fix the mismatch it mentions and resubmit. Set the status above to Verified or Rejected." }
+        { t: "Gather your business papers", who: "client", why: "Collect these before you start. It saves a lot of time.", docs: ["vreg", "vbill", "vphone", "vsite", "vmail"] },
+        { t: "Make every detail match exactly", who: "both", why: "The most common reason Meta says no is a small difference between documents. Fill in the card below, then use these exact words everywhere." },
+        { t: "Connect your website address to your business account", who: "aligned", why: "This proves the website is yours. It needs a small text record added to your website’s settings. Aligned can do this for you. Note the record in “Domain DNS TXT record” above.", path: ["Business settings", "Brand safety", "Domains", "Add"], link: ["Open Business Settings", BS] },
+        { t: "Start the verification", who: "both", why: "Meta walks you through uploading your papers. Take your time and type your details exactly as on the documents.", path: ["Business settings", "Security Center", "Start verification"], link: ["Open Business Settings", BS] },
+        { t: "Wait for Meta’s answer", who: "aligned", why: "Meta replies by email. It often takes a few days, sometimes longer. Check your spam folder. If it says no, don’t panic: fix the mismatch it mentions and try again. Then set the status above." }
       ] }
   };
   var openSteps = {}, pendingLog = {}, curTab = "overview";
@@ -68,9 +67,9 @@
   function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
   function filesFor(tr, id) { return (cur.files || []).filter(function (f) { return f.doc === tr + ":" + id; }); }
   function docRow(tr, id) {
-    var d = docDef(tr, id), fl = filesFor(tr, id);
+    var d = docDef(tr, id), fl = filesFor(tr, id), have = dst(tr, id) === "have";
     var files = fl.length ? '<ul class="files">' + fl.map(function (f) { return '<li><a href="/api/files/' + f.id + '" download>' + esc(f.name) + '</a><span class="muted small">' + fmtSize(f.size) + " · " + esc(f.user || "") + " · " + ago(f.at) + '</span><button class="btn plain sm" type="button" data-act="delfile" data-id="' + f.id + '" aria-label="Delete ' + esc(f.name) + '">' + ic("x", "ic s") + "</button></li>"; }).join("") + "</ul>" : "";
-    return '<div class="docrow"><div><div class="t">' + esc(d[1]) + '</div><div class="d">' + esc(d[2]) + "</div>" + files + '<div class="docactions"><button class="btn ghost sm" type="button" data-act="pickfile" data-track="' + tr + '" data-doc="' + id + '">' + ic("plus", "ic s") + "Upload file</button>" +
+    return '<div class="docrow' + (have ? " have" : "") + '"><span class="dicon">' + ic(d[3] || "doc", "ic l") + '</span><div class="dmain"><div class="t">' + esc(d[1]) + '</div><div class="d">' + esc(d[2]) + "</div>" + files + '<div class="docactions"><button class="btn ghost sm" type="button" data-act="pickfile" data-track="' + tr + '" data-doc="' + id + '">' + ic("plus", "ic s") + "Upload file</button>" +
       '<input type="text" class="docnote" aria-label="Note for ' + esc(d[1]) + '" placeholder="Note (optional)" data-s="' + tr + '" data-k="docnotes.' + id + '" value="' + esc(getPath(cur.data[tr] || {}, "docnotes." + id) || "") + '"></div></div>' + docSeg(tr, id) + "</div>";
   }
   function stepCard(tr, i) {
@@ -104,9 +103,9 @@
     return cand;
   }
   var HEALTH = [
-    ["Do at least two people at the client have full control?", "Owner plus a trusted backup."], ["Are the Page, Instagram and ad account owned by the client’s own portfolio?", "Not an agency or ex-employee’s portfolio."],
-    ["Are former employees and old agencies removed?", "Remove anyone who has left or is unknown."], ["Is two-factor on for every admin?", "Authenticator app preferred."],
-    ["Is the business verified by Meta?", "Security Center shows verified."], ["Is the portfolio contact email on the company domain?", "Not a personal Gmail."]
+    ["Can at least two people in the company fully manage the Page?", "Add a second admin so one person leaving never locks you out."], ["Does the company’s own business account own the Page, Instagram and ad account?", "If an agency or old employee owns them, you could lose them."],
+    ["Have people who left, and old agencies, been removed from the accounts?", "Remove anyone you don’t recognise or who no longer works with you."], ["Is two-step login turned on for everyone who manages the accounts?", "This stops most account thefts."],
+    ["Has Meta verified the business?", "Verification unlocks higher limits and WhatsApp business tools."], ["Is the contact email on the business account a company email?", "Not a personal Gmail or a former employee’s mailbox."]
   ];
 
   /* ---------- login ---------- */
@@ -169,7 +168,7 @@
   }
 
   /* ---------- client page ---------- */
-  var TABS = [["overview", "Overview"], ["assets", "Assets"], ["access", "Access recovery"], ["verify", "Verification"], ["documents", "Documents"], ["health", "Health check"], ["activity", "Activity"]];
+  var TABS = [["overview", "Overview"], ["access", "Access recovery"], ["verify", "Verification"], ["documents", "Documents"], ["health", "Health check"], ["activity", "Activity"]];
   function viewClient(id, tab) {
     tab = TABS.some(function (t) { return t[0] === tab; }) ? tab : "overview";
     if (cur && String(cur.client.id) === String(id)) {
@@ -183,7 +182,7 @@
   function paintClient(tab, keep) {
     var c = cur.client; curTab = tab; var sy = window.scrollY;
     var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions" id="chips">' + headChips() + "</div></div>" +
-      '<div class="tabs" role="tablist">' + TABS.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab">' + T[tab]() + "</div>";
+      '<div class="tabs" role="tablist">' + TABS.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab" class="cp">' + T[tab]() + "</div>";
     root.innerHTML = shell("clients", inner); document.querySelectorAll(".pbar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); window.scrollTo(0, keep ? sy : 0);
   }
   function savedBar() { return '<div class="head head-s"><span class="muted small">Changes save automatically.</span><span class="saved" id="saved" role="status"></span></div>'; }
@@ -193,6 +192,7 @@
   function cb(s, k, title, desc) { var on = !!getPath(cur.data[s] || {}, k), id = "c_" + s + k.replace(/\W/g, ""); return '<div class="rowline' + (on ? " done" : "") + '"><input type="checkbox" id="' + id + '" data-s="' + s + '" data-k="' + k + '" data-bool="1"' + (on ? " checked" : "") + '><div><label class="t" for="' + id + '">' + esc(title) + '</label><div class="d">' + esc(desc || "") + "</div></div></div>"; }
   function seg3(s, k, vals, labels, classes) { var v = getPath(cur.data[s] || {}, k) || ""; return '<div class="seg" role="radiogroup">' + vals.map(function (x, i) { var id = "g_" + s + k.replace(/\W/g, "") + x; return '<input type="radio" id="' + id + '" name="' + id.slice(0, -x.length) + '" data-s="' + s + '" data-k="' + k + '" value="' + x + '"' + (v === x ? " checked" : "") + '><label class="' + classes[i] + '" for="' + id + '">' + labels[i] + "</label>"; }).join("") + "</div>"; }
 
+  function banner(icon, title, lead) { return '<div class="tone"><span class="tic">' + ic(icon, "ic xl") + "</span><div><h2>" + esc(title) + "</h2><p>" + esc(lead) + "</p></div></div>"; }
   var T = {
     overview: function () {
       var c = cur.client, d = cur.data, h = d.health && d.health.answers ? Object.keys(d.health.answers).filter(function (k) { return d.health.answers[k]; }).length : 0;
@@ -206,24 +206,16 @@
         '<button class="btn danger" data-act="archive">' + (c.archived ? "Restore client" : "Archive client") + '</button></div></div>' +
         '<div class="panel"><h2>Send the client the guide</h2><p class="muted">A plain-language walkthrough clients can follow themselves, with direct links into Meta.</p><div class="copyrow"><code>' + esc(location.origin + "/guide") + '</code><button class="btn ghost sm" data-act="copyguide">Copy link</button><a class="btn plain sm" href="/guide" target="_blank" rel="noopener">Open ' + ic("ext", "ic s") + "</a></div></div>";
     },
-    assets: function () {
-      var rows = (cur.data.assets && cur.data.assets.rows) || {};
-      return savedBar() + '<div class="panel"><h2>Asset inventory</h2><p class="muted">One row per asset. “Owner” is the Business Portfolio that owns it, which can differ from who has access. Meta support can’t act on a claim without IDs.</p><div class="tablewrap"><table><thead><tr><th>Asset</th><th>Name / handle</th><th>ID</th><th>Owned by (portfolio)</th><th>Client has full control?</th></tr></thead><tbody>' +
-        ASSETS.map(function (a, i) {
-          var r = rows[i] || {}, p = "rows." + i + ".";
-          return '<tr class="mini"><td><b>' + a + '</b></td><td><input type="text" aria-label="' + a + ' name" data-s="assets" data-k="' + p + 'name" value="' + esc(r.name || "") + '"></td><td><input type="text" aria-label="' + a + ' ID" data-s="assets" data-k="' + p + 'id" value="' + esc(r.id || "") + '"></td><td><input type="text" aria-label="' + a + ' owner" data-s="assets" data-k="' + p + 'owner" value="' + esc(r.owner || "") + '"></td><td><select aria-label="' + a + ' control" data-s="assets" data-k="' + p + 'ctl">' + opts([["", "—"], ["yes", "Yes"], ["no", "No"], ["na", "N/A"]], r.ctl || "") + "</select></td></tr>";
-        }).join("") + "</tbody></table></div></div>";
-    },
     access: function () {
       var a = cur.data.access || {}, tk = a.tickets || [];
-      return savedBar() + '<div class="panel"><h2>Where things stand</h2><div class="grid2">' + sel("access", "status", "Status", ACCESS) + sel("access", "who", "Who set the Page up?", [["", "Not known"], ["former", "A former employee"], ["agency", "An agency or freelancer"], ["developer", "The website developer"], ["family", "A family member or friend"]]) + tx("access", "contact", "Their contact (if known)") + tx("access", "page", "Page link or ID") + "</div>" + ta("access", "notes", "Notes") + "</div>" +
+      return banner("key", "Get back into the business Page", "Work through the steps in order. Most cases are solved at step 2 or 3 without contacting Meta.") + '<div class="warnbox">' + ic("warn") + '<p><b>Be careful.</b> Never pay anyone who promises to “recover” the Page for a fee, or who asks for a password or a code. Only Meta can give a Page back, and these offers are almost always scams.</p></div>' + savedBar() + '<div class="panel"><h2>Where things stand</h2><div class="grid2">' + sel("access", "status", "Status", ACCESS) + sel("access", "who", "Who set the Page up?", [["", "Not known"], ["former", "A former employee"], ["agency", "An agency or freelancer"], ["developer", "The website developer"], ["family", "A family member or friend"]]) + tx("access", "contact", "Their contact (if known)") + tx("access", "page", "Page link or ID") + "</div>" + ta("access", "notes", "Notes") + "</div>" +
         '<div class="panel"><h2>Guided steps</h2><p class="muted">Start a step to open it. Each one shows where to click in Meta, the message to send and the documents needed. Most cases are solved at steps 2 or 3 without contacting Meta.</p>' + progress("access") + TRACKS.access.steps.map(function (s, i) { return stepCard("access", i); }).join("") + "</div>" +
         '<div class="panel"><h2>Meta support ticket log</h2><div class="tablewrap"><table class="mini"><thead><tr><th>Date</th><th>Channel</th><th>Ticket / case #</th><th>Outcome / next step</th><th></th></tr></thead><tbody>' +
         tk.map(function (r, i) { var p = "tickets." + i + "."; return '<tr><td><input type="date" aria-label="Date" data-s="access" data-k="' + p + 'date" value="' + esc(r.date || "") + '"></td><td><input type="text" aria-label="Channel" data-s="access" data-k="' + p + 'channel" value="' + esc(r.channel || "") + '"></td><td><input type="text" aria-label="Case number" data-s="access" data-k="' + p + 'case" value="' + esc(r.case || "") + '"></td><td><input type="text" aria-label="Outcome" data-s="access" data-k="' + p + 'outcome" value="' + esc(r.outcome || "") + '"></td><td><button class="btn plain sm" data-act="delticket" data-i="' + i + '" aria-label="Remove row">' + ic("x", "ic s") + "</button></td></tr>"; }).join("") +
         '</tbody></table></div><p><button class="btn ghost sm" data-act="addticket">' + ic("plus", "ic s") + "Add ticket</button></p></div>";
     },
     verify: function () {
-      return savedBar() + '<div class="panel"><h2>Verification status</h2><div class="grid2">' + sel("verify", "status", "Status", VERIFY) + tx("verify", "ref", "Meta case or reference") + '<div class="field"><label for="f_vsub">Submitted on</label><input type="date" id="f_vsub" data-s="verify" data-k="submitted" value="' + esc((cur.data.verify || {}).submitted || "") + '"></div>' + tx("verify", "txt", "Domain DNS TXT record") + "</div>" + ta("verify", "notes", "Notes, including any rejection reason") + "</div>" +
+      return banner("badge", "Get the business verified", "Five steps. Verification proves to Meta that the business is real, and unlocks higher limits and the WhatsApp business tools.") + savedBar() + '<div class="panel"><h2>Verification status</h2><div class="grid2">' + sel("verify", "status", "Status", VERIFY) + tx("verify", "ref", "Meta case or reference") + '<div class="field"><label for="f_vsub">Submitted on</label><input type="date" id="f_vsub" data-s="verify" data-k="submitted" value="' + esc((cur.data.verify || {}).submitted || "") + '"></div>' + tx("verify", "txt", "Domain DNS TXT record") + "</div>" + ta("verify", "notes", "Notes, including any rejection reason") + "</div>" +
         '<div class="panel"><h2>Guided steps</h2><p class="muted">Start a step to open it and see what to do and which documents are needed.</p>' + progress("verify") + TRACKS.verify.steps.map(function (s, i) { return stepCard("verify", i); }).join("") + "</div>" +
         '<div class="panel"><h2>Business details (must match exactly everywhere)</h2><div class="grid2">' + tx("verify", "details.name", "Legal business name") + tx("verify", "details.addr", "Address") + tx("verify", "details.phone", "Phone") + tx("verify", "details.site", "Website") + tx("verify", "details.mail", "Work email") + "</div></div>";
     },
@@ -303,6 +295,7 @@
     var d = cur.data; d[t.dataset.s] = d[t.dataset.s] || {};
     if (t.type === "checkbox") { setPath(d[t.dataset.s], t.dataset.k, t.checked); var r = t.closest(".rowline"); if (r) r.classList.toggle("done", t.checked); }
     else if (t.type === "radio" && !t.checked) return; else setPath(d[t.dataset.s], t.dataset.k, t.value);
+    var dr = t.closest(".docrow"); if (dr && t.type === "radio") dr.classList.toggle("have", t.value === "have");
     touch(t.dataset.s);
   });
   document.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("tr.click")) { e.preventDefault(); location.hash = e.target.dataset.go; } });

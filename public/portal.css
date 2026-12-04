@@ -168,3 +168,27 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .files li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--row); border: 1px solid var(--border); padding: 6px 10px; }
 .files li a { font-weight: 600; overflow-wrap: anywhere; flex: 1 1 200px; min-width: 0; } .files li .btn { margin-left: auto; }
 .docactions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .docactions .docnote { margin: 0; flex: 1 1 220px; }
+
+/* ---------- client page: same look as the client guide ---------- */
+.ic.l { width: 28px; height: 28px; } .ic.xl { width: 34px; height: 34px; }
+.cp { font-size: 17px; line-height: 1.6; } .cp .panel { padding: 28px; margin-bottom: 24px; } .cp h2 { font-size: 24px; margin-bottom: 12px; }
+.cp .muted { font-size: 16px; } .cp .field > label { font-size: 14px; } .cp input[type=text], .cp input[type=date], .cp select, .cp textarea { font-size: 17px; min-height: 46px; padding: 10px 13px; }
+.cp .grid2 { gap: 0 24px; }
+.tone { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 20px; align-items: center; padding: 24px; margin-bottom: 24px; background: var(--tint); color: var(--accent); }
+.tone .tic { width: 68px; height: 68px; display: grid; place-items: center; background: var(--surface); } .tone h2 { color: var(--accent); font-size: 28px; margin: 0 0 6px; } .tone p { color: var(--text); margin: 0; max-width: 62ch; }
+.warnbox { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; background: var(--warn-bg); border-left: 5px solid var(--warn); padding: 16px 20px; margin-bottom: 24px; } .warnbox svg { color: var(--warn); } .warnbox p { margin: 0; max-width: 70ch; }
+.cp .progress { font-size: 17px; margin-bottom: 20px; } .cp .pbar { height: 10px; max-width: none; }
+.cp .stepcard { border: 2px solid var(--border); border-left-width: 6px; margin-bottom: 14px; } .cp .stepcard.active { border-left-color: var(--warn); } .cp .stepcard.done { border-color: transparent; border-left-color: var(--ok); background: var(--ok-bg); }
+.cp .stepcard .sbtn { padding: 16px 16px; min-height: 64px; } .cp .stepcard .num { width: 36px; height: 36px; font-size: 18px; } .cp .stepcard .tt { font-size: 20px; line-height: 1.3; }
+.cp .stepcard.done .tt { color: var(--text); text-decoration: none; } .cp .stepcard .sb { padding: 4px 24px 24px 68px; } .cp .stepcard .sb p { font-size: 17px; }
+.cp .stepcard .chip { font-size: 13px; } .cp .btn.sm { min-height: 40px; font-size: 15px; padding: 6px 16px; }
+.cp .path span { font-size: 15px; padding: 4px 11px; }
+.cp .docrow { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 16px; align-items: start; border: 2px solid var(--border); padding: 18px 20px; margin-bottom: 12px; background: var(--surface); }
+.cp .docrow.have { background: var(--ok-bg); border-color: transparent; }
+.cp .docrow:first-of-type { border-top: 2px solid var(--border); } .cp .docrow.have:first-of-type { border-top-color: transparent; }
+.dicon { width: 56px; height: 56px; background: var(--tint); color: var(--accent); display: grid; place-items: center; } .docrow.have .dicon { background: var(--surface); color: var(--ok); }
+.cp .docrow .t { font-size: 19px; } .cp .docrow .d { font-size: 16px; margin-top: 2px; } .cp .seg label { min-height: 44px; padding: 8px 16px; font-size: 15px; }
+.cp .q { border: 2px solid var(--border); padding: 20px; margin-bottom: 12px; background: var(--surface); } .cp .q:first-of-type { border-top: 2px solid var(--border); } .cp .q b { font-size: 18px; }
+.cp .tabs a, .tabs a { font-size: 16px; }
+.cp .docnote { min-height: 40px; font-size: 15px; } .cp .files li { font-size: 16px; }
+@media (max-width: 700px) { .cp .docrow { grid-template-columns: 44px minmax(0, 1fr); } .cp .docrow .seg { grid-column: 1 / -1; } .dicon { width: 44px; height: 44px; } .tone { grid-template-columns: 1fr; } .cp .stepcard .sb { padding: 4px 16px 20px 16px; } .cp .panel { padding: 20px; } }
