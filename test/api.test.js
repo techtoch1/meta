@@ -309,8 +309,11 @@ test("hader onboarding prerequisites: own procedure, limited client fields", asy
   const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["hader", "verify"] }, c)).json.share; assert.deepEqual(sh.tracks, ["hader"]);
   assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "hader.wa": "Hader Co", "client.steps.hader.0": true } })).status, 200);
   assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "hader.status": "ready" } })).status, 400);
-  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "client.steps.hader.5": true } })).status, 400);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "client.steps.hader.3": true } })).status, 200);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "client.steps.hader.4": true } })).status, 400);
   assert.equal((await pub(base, sh.token, "POST", "/files?doc=hader:x&name=a.pdf", null, Buffer.from("%PDF-1.4 x"))).status, 400);
   const v = (await pub(base, sh.token, "GET", "")).json; assert.equal(v.hader.wa, "Hader Co"); assert.equal(v.hader.portfolio, "Hader Co SAL"); assert.equal(v.hader.status, "checking");
   assert.equal((await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id).hader_status, "checking");
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hader`, { status: "connected", tenant: "hader-co" }, c)).status, 200);
+  assert.equal((await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id).hader_status, "connected");
 });

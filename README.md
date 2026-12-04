@@ -31,7 +31,7 @@ Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wa
 
 ## Importing clients
 
-**Import clients** on the client list creates many clients at once. Paste one per line, or copy rows from a spreadsheet, in this order: `Business name | Contact | Procedure | Notes` (contact, procedure and notes are optional; procedures are access, verification, whatsapp, name and health, separated by commas). A live preview shows what will be created, and lines whose business name already exists are skipped. All imported clients get the chosen owner and a review date six months ahead.
+**Import clients** on the client list creates many clients at once. Paste one per line, or copy rows from a spreadsheet, in this order: `Business name | Contact | Procedure | Notes` (contact, procedure and notes are optional; procedures are access, verification, whatsapp, name and health, separated by commas). A live preview shows what will be created, and lines whose business name already exists are skipped. The dialog can also apply one contact (person, role, phone, email, country) to every imported client, for example when several businesses share the same representative. All imported clients get the chosen owner and a review date six months ahead.
 
 ## Assigning clients to team members
 
@@ -43,7 +43,7 @@ Every client is created with one or more procedures, each a card you can tick in
 
 ## Hader onboarding prerequisites procedure
 
-For the WhatsApp **coexistence** route only two things must be true: the user has full access to the client's business portfolio, and the exact same business name is used on WhatsApp. This procedure has those two steps, a status (not checked, checking, ready for Hader, blocked), and a strict name comparison: the business portfolio name and the WhatsApp business name must match exactly, and any difference in spelling, spacing, capitals or punctuation is shown as a mismatch. It is also on the client link, where the client types both names and sees the result at once.
+For the WhatsApp **coexistence** route only two things must be true: the user has full access to the client's business portfolio, and the exact same business name is used on WhatsApp. This procedure checks those two things, then **creates the Hader tenant** and **connects the client's WhatsApp to Hader by scanning a QR code** on their phone. It has a status (not started, checking prerequisites, ready to connect, connected to Hader, blocked), a place to record the tenant, and a strict name comparison: the business portfolio name and the WhatsApp business name must match exactly, and any difference in spelling, spacing, capitals or punctuation is shown as a mismatch. It is also on the client link, where the client types both names and sees the result at once.
 
 ## WhatsApp name verification procedure
 

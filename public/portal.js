@@ -29,7 +29,7 @@
   var VERIFY = [["not_started", "Not started", "none"], ["gathering", "Gathering documents", "warn"], ["domain", "Domain verified", "info"], ["submitted", "Submitted to Meta", "info"], ["approved", "Verified", "ok"], ["rejected", "Rejected", "bad"]];
   var WA = [["not_started", "Not started", "none"], ["preparing", "Preparing", "warn"], ["number", "Number registered", "info"], ["review", "Display name in review", "info"], ["live", "Live", "ok"], ["problem", "Needs attention", "bad"]];
   var DNS = [["none", "Name not submitted", "none"], ["review", "Name in review", "warn"], ["approved", "Name approved", "ok"], ["rejected", "Name rejected", "bad"]];
-  var HD = [["not_started", "Not checked", "none"], ["checking", "Checking", "warn"], ["ready", "Ready for Hader", "ok"], ["blocked", "Blocked", "bad"]];
+  var HD = [["not_started", "Not started", "none"], ["checking", "Checking prerequisites", "warn"], ["ready", "Ready to connect", "info"], ["connected", "Connected to Hader", "ok"], ["blocked", "Blocked", "bad"]];
   var QUAL = [["", "Not known", "none"], ["green", "Green (high)", "ok"], ["yellow", "Yellow (medium)", "warn"], ["red", "Red (low)", "bad"]];
   function chip(list, v) { var x = list.filter(function (a) { return a[0] === v; })[0] || list[0]; return '<span class="chip ' + x[2] + '">' + esc(x[1]) + "</span>"; }
   function opts(list, v) { return list.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === v ? " selected" : "") + ">" + esc(a[1]) + "</option>"; }).join(""); }
@@ -90,7 +90,9 @@
   TRACKS.hader = { name: "Hader onboarding prerequisites", list: HD, docs: [],
     steps: [
       { t: "Confirm the user has full access to the business portfolio", who: "both", why: "The person doing the onboarding must have full access (admin) to the client’s business portfolio. In People, their name must show full control. If they don’t have it, run Access recovery first.", path: ["Business settings", "Users", "People"], link: ["Open Business Settings", BS] },
-      { t: "Confirm the exact same business name is used on WhatsApp", who: "both", why: "The business name on WhatsApp must be exactly the same as the business name on the business portfolio: the same spelling, spacing, capital letters and punctuation. Enter both names above to check." }
+      { t: "Confirm the exact same business name is used on WhatsApp", who: "both", why: "The business name on WhatsApp must be exactly the same as the business name on the business portfolio: the same spelling, spacing, capital letters and punctuation. Enter both names above to check." },
+      { t: "Create the Hader tenant", who: "aligned", why: "Create the client’s own tenant (workspace) in Hader, using the business name exactly as confirmed in the previous step. Note the tenant name or link above." },
+      { t: "Scan the QR code on their WhatsApp", who: "both", why: "This connects the client’s WhatsApp to Hader. In Hader, open the tenant’s WhatsApp connection and show the QR code. On the client’s phone, open WhatsApp, go to Linked devices, and scan it. Do this together on a call or in person.", path: ["Client’s phone", "WhatsApp", "Linked devices", "Link a device"] }
     ] };
   var openSteps = {}, pendingLog = {}, curTab = "overview";
   function sst(tr, i) { var v = ((cur.data[tr] || {}).steps || {})[i]; if (v === true) return "done"; return v === "active" || v === "done" || v === "skip" ? v : "todo"; }
@@ -207,7 +209,7 @@
     if (c && c.assigned_to && !team.some(function (u) { return u.id === c.assigned_to; })) o += '<option value="' + c.assigned_to + '" selected>' + esc(c.assigned_name) + " (inactive)</option>";
     return o;
   }
-  var PROC_WORDS = { access: "access", "access recovery": "access", recovery: "access", verify: "verify", verification: "verify", verified: "verify", whatsapp: "whatsapp", "whatsapp api": "whatsapp", api: "whatsapp", name: "wname", "whatsapp name": "wname", "display name": "wname", "name verification": "wname", health: "health", "health check": "health" };
+  var PROC_WORDS = { hader: "hader", "hader onboarding": "hader", onboarding: "hader", prerequisites: "hader", coexistence: "hader", access: "access", "access recovery": "access", recovery: "access", verify: "verify", verification: "verify", verified: "verify", whatsapp: "whatsapp", "whatsapp api": "whatsapp", api: "whatsapp", name: "wname", "whatsapp name": "wname", "display name": "wname", "name verification": "wname", health: "health", "health check": "health" };
   function parseImport(text, dflt) {
     var seen = {}; listState.rows.forEach(function (c) { seen[c.name.trim().toLowerCase()] = "exists"; });
     return text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (line) {
@@ -221,7 +223,7 @@
   function importPreview() {
     var el = document.getElementById("imp_prev"), btn = document.getElementById("imp_go"); if (!el) return;
     var rows = parseImport(document.getElementById("imp_text").value, document.getElementById("imp_proc").value), ok = rows.filter(function (r) { return r.ok; }).length;
-    el.innerHTML = rows.length ? '<div class="tablewrap"><table class="mini"><thead><tr><th>Client</th><th>Contact</th><th>Procedure</th><th>Result</th></tr></thead><tbody>' + rows.map(function (r) { return "<tr><td>" + esc(r.name) + "</td><td>" + esc(r.contact) + "</td><td>" + r.procs.map(function (x) { return PN[x]; }).join(" + ") + '</td><td><span class="chip ' + (r.ok ? "ok" : "warn") + '">' + esc(r.status) + "</span></td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="muted small">Nothing to import yet.</p>';
+    el.innerHTML = rows.length ? '<div class="tablewrap"><table class="mini"><thead><tr><th>Client</th><th>Contact</th><th>Procedure</th><th>Result</th></tr></thead><tbody>' + rows.map(function (r) { return "<tr><td>" + esc(r.name) + "</td><td>" + esc(r.contact || (document.getElementById("imp_cn") || {}).value || "") + "</td><td>" + r.procs.map(function (x) { return PN[x]; }).join(" + ") + '</td><td><span class="chip ' + (r.ok ? "ok" : "warn") + '">' + esc(r.status) + "</span></td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="muted small">Nothing to import yet.</p>';
     btn.disabled = !ok; btn.textContent = ok ? "Import " + ok + " client" + (ok > 1 ? "s" : "") : "Import";
   }
   function bulkBar() {
@@ -273,7 +275,6 @@
   /* ---------- client page ---------- */
   function viewClient(id, tab) {
     if (cur && String(cur.client.id) === String(id)) {
-      if (tab !== "activity" && tab !== "overview") return paintClient(tab);
       return flushAll().then(function () { return api("GET", "/api/clients/" + id); }).then(function (r) { cur = r; paintClient(tab); }).catch(function () { paintClient(tab); });
     }
     root.innerHTML = shell("clients", '<p class="muted">Loading…</p>');
@@ -348,8 +349,8 @@
     hader: function () {
       var h = cur.data.hader || {}, vd = (cur.data.verify || {}).details || {};
       function f2(k, label, fb, ph) { return '<div class="field"><label for="f_h' + k + '">' + label + '</label><input type="text" id="f_h' + k + '" data-s="hader" data-k="' + k + '" value="' + esc(h[k] != null && h[k] !== "" ? h[k] : fb || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></div>"; }
-      return banner("badge", "Hader onboarding prerequisites", "For the WhatsApp coexistence option. Two things must be true: the user has full access to the business portfolio, and the exact same business name is used on WhatsApp.") + savedBar() +
-        '<div class="panel"><h2>Where things stand</h2><div class="grid2">' + sel("hader", "status", "Status", HD) + "</div>" + ta("hader", "notes", "Notes") + "</div>" +
+      return banner("badge", "Hader onboarding prerequisites", "For the WhatsApp coexistence option. Two things must be true first: the user has full access to the business portfolio, and the exact same business name is used on WhatsApp. Then we create the Hader tenant and connect their WhatsApp by scanning a QR code.") + savedBar() +
+        '<div class="panel"><h2>Where things stand</h2><div class="grid2">' + sel("hader", "status", "Status", HD) + tx("hader", "tenant", "Hader tenant (name or link)") + "</div>" + ta("hader", "notes", "Notes") + "</div>" +
         '<div class="panel"><h2>Business name check</h2><p class="muted">Copy each name exactly as it appears. The check is strict: any difference, even a capital letter or a space, counts as a mismatch.</p><div class="grid2">' + f2("portfolio", "Business name on the business portfolio", vd.name) + f2("wa", "Business name on WhatsApp") + '</div><div id="cmpres">' + window.NameCheck.compareHtml(window.NameCheck.compare(h.portfolio != null && h.portfolio !== "" ? h.portfolio : vd.name, h.wa)) + "</div></div>" +
         '<div class="panel"><h2>Guided steps</h2>' + progress("hader") + TRACKS.hader.steps.map(function (s, i) { return stepCard("hader", i); }).join("") + "</div>";
     },
@@ -435,7 +436,7 @@
   document.addEventListener("input", function (e) {
     var t = e.target;
     if (t.id === "sq") { listState.q = t.value; paintList(); return; }
-    if (t.id === "imp_text" || t.id === "imp_proc") { importPreview(); return; }
+    if (t.id === "imp_text" || t.id === "imp_proc" || t.id === "imp_cn") { importPreview(); return; }
     if (t.id === "af") { listState.who = t.value; paintList(); return; }
     if (t.id === "pf") { listState.proc = t.value; paintList(); return; }
     if (t.dataset && t.dataset.s && t.type !== "checkbox" && t.type !== "radio") { var d = cur.data; d[t.dataset.s] = d[t.dataset.s] || {}; setPath(d[t.dataset.s], t.dataset.k, t.value); touch(t.dataset.s); if ((t.dataset.s === "whatsapp" || t.dataset.s === "wname") && /^(display|legal|site)$/.test(t.dataset.k)) ncUpdate(t.dataset.s); if (t.dataset.s === "hader" && /^(portfolio|wa)$/.test(t.dataset.k)) cmpUpdate(); }
@@ -470,12 +471,12 @@
     }
     else if (act === "closemodal") closeModal();
     else if (act === "importclients") {
-      openModal('<h2>Import clients</h2><p class="muted">Paste one client per line, or copy rows from a spreadsheet. Use this order: <b>Business name | Contact | Procedure | Notes</b>. Contact, procedure and notes are optional. Procedures: access, verification, whatsapp, name, health (separate several with commas).</p><div class="field"><label for="imp_text">Clients</label><textarea id="imp_text" rows="7" placeholder="Wooden Bakery | Jana | access | Facebook access recovery"></textarea></div><div class="grid2"><div class="field"><label for="imp_proc">Procedure when a line has none</label><select id="imp_proc">' + PROC.map(function (x, i) { return '<option value="' + x[0] + '"' + (x[0] === "verify" ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></div><div class="field"><label for="imp_assign">Assigned to</label><select id="imp_assign">' + teamOptions(me.id) + '</select></div></div><div id="imp_prev"><p class="muted small">Nothing to import yet.</p></div><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" id="imp_go" data-act="importgo" disabled>Import</button></div>');
+      openModal('<h2>Import clients</h2><p class="muted">Paste one client per line, or copy rows from a spreadsheet. Use this order: <b>Business name | Contact | Procedure | Notes</b>. Contact, procedure and notes are optional. Procedures: access, verification, whatsapp, name, hader, health (separate several with commas).</p><div class="field"><label for="imp_text">Clients</label><textarea id="imp_text" rows="7" placeholder="Wooden Bakery | Jana | access | Facebook access recovery"></textarea></div><div class="grid2"><div class="field"><label for="imp_proc">Procedure when a line has none</label><select id="imp_proc">' + PROC.map(function (x, i) { return '<option value="' + x[0] + '"' + (x[0] === "verify" ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></div><div class="field"><label for="imp_assign">Assigned to</label><select id="imp_assign">' + teamOptions(me.id) + '</select></div></div><h3 class="sub2">Same contact for every client (optional)</h3><div class="grid2"><div class="field"><label for="imp_cn">Contact person</label><input type="text" id="imp_cn"></div><div class="field"><label for="imp_cr">Their role</label><input type="text" id="imp_cr"></div><div class="field"><label for="imp_ph">Phone</label><input type="text" id="imp_ph"></div><div class="field"><label for="imp_em">Email</label><input type="email" id="imp_em"></div><div class="field"><label for="imp_co">Country</label><input type="text" id="imp_co"></div></div><div id="imp_prev"><p class="muted small">Nothing to import yet.</p></div><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" id="imp_go" data-act="importgo" disabled>Import</button></div>');
     }
     else if (act === "importgo") {
       var rows3 = parseImport($id("imp_text").value, $id("imp_proc").value).filter(function (r) { return r.ok; }), owner = $id("imp_assign").value ? Number($id("imp_assign").value) : null, rd = new Date(); rd.setMonth(rd.getMonth() + 6);
       b.disabled = true; var made = 0, chain = Promise.resolve();
-      rows3.forEach(function (r) { chain = chain.then(function () { return api("POST", "/api/clients", { name: r.name, contact_name: r.contact, notes: r.notes, procedures: r.procs, assigned_to: owner, review_date: rd.toISOString().slice(0, 10) }).then(function () { made++; }); }); });
+      rows3.forEach(function (r) { chain = chain.then(function () { return api("POST", "/api/clients", { name: r.name, contact_name: r.contact || $id("imp_cn").value, contact_role: $id("imp_cr").value, phone: $id("imp_ph").value, email: $id("imp_em").value, country: $id("imp_co").value, notes: r.notes, procedures: r.procs, assigned_to: owner, review_date: rd.toISOString().slice(0, 10) }).then(function () { made++; }); }); });
       chain.then(function () { closeModal(); toast(made + " client" + (made === 1 ? "" : "s") + " imported"); loadList(); }).catch(function (x) { toast(x.message + (made ? " (" + made + " imported before the problem)" : "")); b.disabled = false; loadList(); });
     }
     else if (act === "bulkclear") { selected = {}; paintList(); }
@@ -619,8 +620,10 @@
       if (i === 5 && to === "active") next = "claim";
       var all = TRACKS.access.steps.every(function (_, k) { var s = sst("access", k); return s === "done" || s === "skip"; }); if (all) next = "recovered";
     } else if (tr === "hader") {
+      var sd = function (k) { var s = sst("hader", k); return s === "done" || s === "skip"; };
       if (to === "active" && st === "not_started") next = "checking";
-      var allh = TRACKS.hader.steps.every(function (_, k) { var s = sst("hader", k); return s === "done" || s === "skip"; }); if (allh) next = "ready";
+      if (sd(0) && sd(1) && (st === "not_started" || st === "checking")) next = "ready";
+      if (TRACKS.hader.steps.every(function (_, k) { return sd(k); })) next = "connected";
     } else if (tr === "wname") {
       if (i === 3 && to === "done" && st === "none") next = "review";
     } else if (tr === "whatsapp") {

@@ -129,7 +129,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     [/^whatsapp\.(display|legal|site|number)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
     [/^wname\.(display|legal|site|number)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
     [/^hader\.(portfolio|wa)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
-    [/^client\.steps\.hader\.[0-1]$/, (v) => (typeof v === "boolean" ? v : null)],
+    [/^client\.steps\.hader\.[0-3]$/, (v) => (typeof v === "boolean" ? v : null)],
     [/^wname\.docs\.nproof$/, (v) => (["need", "requested", "have"].includes(v) ? v : null)],
     [/^client\.steps\.wname\.[0-5]$/, (v) => (typeof v === "boolean" ? v : null)],
     [/^whatsapp\.docs\.(wname|wopt|wlogo)$/, (v) => (["need", "requested", "have"].includes(v) ? v : null)],
@@ -346,7 +346,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
         const logs = Array.isArray(b._log) ? b._log.slice(0, 5).map((x) => str(x, 240)).filter(Boolean) : []; delete b._log;
         if (m[3] === "access" && b.status !== undefined && !ACCESS.includes(b.status)) throw bad("Unknown access status.");
         if (m[3] === "verify" && b.status !== undefined && !VERIFY.includes(b.status)) throw bad("Unknown verification status.");
-        if (m[3] === "hader" && b.status !== undefined && !["not_started", "checking", "ready", "blocked"].includes(b.status)) throw bad("Unknown Hader onboarding status.");
+        if (m[3] === "hader" && b.status !== undefined && !["not_started", "checking", "ready", "connected", "blocked"].includes(b.status)) throw bad("Unknown Hader onboarding status.");
         if (m[3] === "wname" && b.status !== undefined && !["none", "review", "approved", "rejected"].includes(b.status)) throw bad("Unknown display name status.");
         if (m[3] === "whatsapp") {
           if (b.status !== undefined && !["not_started", "preparing", "number", "review", "live", "problem"].includes(b.status)) throw bad("Unknown WhatsApp status.");
