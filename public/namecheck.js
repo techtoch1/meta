@@ -35,5 +35,21 @@
     return (label ? '<span class="chip ' + cls + '">' + label + "</span>" : "") + '<ul class="nclist">' + r.items.map(function (i) { return '<li class="' + i.level + '">' + String(i.text).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }) + "</li>"; }).join("") + "</ul>" +
       '<p class="muted small">This is a pre-check from common display name rules. Meta reviews every name and makes the final decision.</p>';
   }
-  window.NameCheck = { run: run, html: html };
+  // Strict comparison: the business portfolio name and the WhatsApp business name must be exactly the same.
+  function compare(a, b) {
+    a = String(a || ""); b = String(b || "");
+    if (!a.trim() || !b.trim()) return { verdict: "none", text: "Enter both names to compare them." };
+    if (a === b) return { verdict: "ok", text: "The names are exactly the same." };
+    if (a.trim() === b.trim()) return { verdict: "bad", text: "Not exact: one has extra spaces at the start or end." };
+    if (a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim()) return { verdict: "bad", text: "Not exact: the spacing between words differs." };
+    if (a.trim().toLowerCase() === b.trim().toLowerCase()) return { verdict: "bad", text: "Not exact: the capital letters differ." };
+    var plain = function (s) { return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); };
+    if (plain(a) === plain(b)) return { verdict: "bad", text: "Not exact: the punctuation or spacing differs." };
+    return { verdict: "bad", text: "Not exact: these are different names." };
+  }
+  function compareHtml(r) {
+    var cls = { ok: "ok", bad: "bad", none: "none" }[r.verdict], lab = { ok: "Exact match", bad: "Does not match", none: "" }[r.verdict];
+    return (lab ? '<span class="chip ' + cls + '">' + lab + "</span> " : "") + '<span class="muted">' + String(r.text).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }) + "</span>";
+  }
+  window.NameCheck = { run: run, html: html, compare: compare, compareHtml: compareHtml };
 })();

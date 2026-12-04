@@ -41,8 +41,10 @@
     if (tr === "access") html += kv([["Status", label(D.ACCESS, d.status, "none"), 1], ["Who set the Page up", { former: "A former employee", agency: "An agency or freelancer", developer: "The website developer", family: "A family member or friend" }[d.who] || ""], ["Their contact", d.contact], ["Page link or ID", d.page]]) + '<div class="internal">' + note(d.notes) + "</div>";
     if (tr === "verify") { var v = d.details || {}; html += kv([["Status", label(D.VERIFY, d.status, "not_started"), 1], ["Meta case or reference", d.ref], ["Submitted on", fmtDate(d.submitted)], ["Domain DNS TXT record", d.txt]]) + "<h3>Business details</h3>" + kv([["Legal business name", v.name], ["Address", v.addr], ["Phone", v.phone], ["Website", v.site], ["Work email", v.mail]]) + '<div class="internal">' + note(d.notes) + "</div>"; }
     if (tr === "whatsapp") html += kv([["Status", label(D.WA, d.status, "not_started"), 1], ["Display name status", label(D.DNS, d.dnstatus, "none"), 1], ["Quality rating", label(D.QUAL, d.quality, ""), 1], ["Messaging limit tier", d.tier], ["Display name", d.display], ["Legal business name", d.legal], ["Website", d.site], ["WhatsApp number", d.number]]) + nameCheck(d.display, d.legal || ((data.verify || {}).details || {}).name, d.site || ((data.verify || {}).details || {}).site) + '<div class="internal"><h3>Configuration (no secrets)</h3>' + kv([["Business portfolio ID", d.portfolioId], ["WhatsApp account ID", d.wabaId], ["Phone number ID", d.phoneId], ["Meta app ID", d.appId], ["Webhook URL", d.webhook], ["Token stored in", d.tokenWhere]]) + note(d.dnreason) + "</div>";
+    if (tr === "hader") { var hp = d.portfolio != null && d.portfolio !== "" ? d.portfolio : ((data.verify || {}).details || {}).name, cmp = window.NameCheck ? window.NameCheck.compare(hp, d.wa) : { verdict: "none", text: "" };
+      html += kv([["Status", label(D.HD, d.status, "not_started"), 1], ["Name on the business portfolio", hp], ["Name on WhatsApp", d.wa], ["Names compared", cmp.verdict === "none" ? "" : '<span class="tag ' + (cmp.verdict === "ok" ? "ok" : "bad") + '">' + (cmp.verdict === "ok" ? "Exact match" : "Does not match") + "</span> " + esc(cmp.text), 1]]) + '<div class="internal">' + note(d.notes) + "</div>"; }
     if (tr === "wname") html += kv([["Display name status", label(D.DNS, d.status, "none"), 1], ["Submitted on", fmtDate(d.submitted)], ["Display name", d.display], ["Legal business name", d.legal], ["Website", d.site], ["WhatsApp number", d.number]]) + nameCheck(d.display, d.legal, d.site) + '<div class="internal">' + note(d.notes) + "</div>";
-    html += "<h3>Steps (" + st.done + " of " + st.total + " done)</h3>" + st.html + "<h3>Documents</h3>" + docsTable(tr, data, files);
+    html += "<h3>Steps (" + st.done + " of " + st.total + " done)</h3>" + st.html + (D.TRACKS[tr].docs.length ? "<h3>Documents</h3>" + docsTable(tr, data, files) : "");
     if (tr === "access" && (d.tickets || []).length) html += '<div class="internal"><h3>Meta support ticket log</h3><table><thead><tr><th>Date</th><th>Channel</th><th>Ticket / case #</th><th>Outcome / next step</th></tr></thead><tbody>' + d.tickets.map(function (x) { return "<tr><td>" + esc(fmtDate(x.date)) + "</td><td>" + esc(x.channel || "") + "</td><td>" + esc(x.case || "") + "</td><td>" + esc(x.outcome || "") + "</td></tr>"; }).join("") + "</tbody></table></div>";
     return "<h2>" + esc(name) + "</h2>" + html;
   }
@@ -54,10 +56,10 @@
     if (pick < 0) for (i = 0; i < steps.length; i++) if (sst(d, i) === "todo") { pick = i; break; }
     return pick < 0 ? null : { n: pick + 1, t: steps[pick].t, who: WHOLBL[steps[pick].who], active: sst(d, pick) === "active" };
   }
-  function statusFor(tr, data) { return tr === "access" ? label(D.ACCESS, (data.access || {}).status, "none") : tr === "verify" ? label(D.VERIFY, (data.verify || {}).status, "not_started") : tr === "whatsapp" ? label(D.WA, (data.whatsapp || {}).status, "not_started") : label(D.DNS, (data.wname || {}).status, "none"); }
+  function statusFor(tr, data) { return tr === "access" ? label(D.ACCESS, (data.access || {}).status, "none") : tr === "verify" ? label(D.VERIFY, (data.verify || {}).status, "not_started") : tr === "whatsapp" ? label(D.WA, (data.whatsapp || {}).status, "not_started") : tr === "hader" ? label(D.HD, (data.hader || {}).status, "not_started") : label(D.DNS, (data.wname || {}).status, "none"); }
   function summarySheet(r, me) {
     var c = r.client, data = r.data || {}, procs = c.procedures || [], files = r.files || [], cl = data.client || {};
-    var order = ["access", "verify", "whatsapp", "wname", "health"].filter(function (x) { return procs.indexOf(x) >= 0; });
+    var order = ["access", "verify", "whatsapp", "wname", "hader", "health"].filter(function (x) { return procs.indexOf(x) >= 0; });
     var rows = order.map(function (tr) {
       if (tr === "health") { var ans = (data.health || {}).answers || {}, n = Object.keys(ans).filter(function (k) { return ans[k]; }).length;
         return "<tr><td><b>Health check</b></td><td>" + (n ? (c.health_issues ? '<span class="tag bad">' + c.health_issues + " to fix</span>" : '<span class="tag ok">All good</span>') : '<span class="tag">Not checked</span>') + '</td><td><div class="pbar"><i data-w="' + Math.round(n / D.HEALTH.length * 100) + '"></i></div><span class="small">' + n + " of " + D.HEALTH.length + "</span></td><td>" + (n < D.HEALTH.length ? "Answer the remaining questions" : '<span class="muted">Complete</span>') + "</td><td></td></tr>"; }
@@ -65,7 +67,7 @@
       return "<tr><td><b>" + esc(D.TRACKS[tr].name) + "</b></td><td>" + statusFor(tr, data) + '</td><td><div class="pbar"><i data-w="' + pct + '"></i></div><span class="small">' + s.done + " of " + s.total + " steps</span></td><td>" + (nx ? "Step " + nx.n + ": " + esc(nx.t) : '<span class="tag ok">All steps done</span>') + "</td><td>" + (nx ? esc(nx.who) : "") + "</td></tr>";
     }).join("");
     // documents: still needed, per procedure
-    var docs = order.filter(function (x) { return x !== "health"; }).map(function (tr) {
+    var docs = order.filter(function (x) { return x !== "health" && D.TRACKS[x].docs.length; }).map(function (tr) {
       var d = data[tr] || {}, all = D.TRACKS[tr].docs, have = all.filter(function (x) { return (d.docs || {})[x[0]] === "have"; }).length, need = all.filter(function (x) { return (d.docs || {})[x[0]] !== "have"; });
       return "<p><b>" + esc(D.TRACKS[tr].name) + ":</b> " + have + " of " + all.length + " received" + (need.length ? '<br><span class="muted small">Still needed: ' + esc(need.slice(0, 3).map(function (x) { return x[1]; }).join("; ") + (need.length > 3 ? " and " + (need.length - 3) + " more" : "")) + "</span>" : "") + "</p>";
     }).join("");
@@ -74,6 +76,7 @@
     if (procs.indexOf("access") >= 0) { facts.push(["Page", a.page]); facts.push(["Set up by", { former: "A former employee", agency: "An agency or freelancer", developer: "The website developer", family: "A family member or friend" }[a.who] || ""]); if ((a.tickets || []).length) facts.push(["Meta tickets", a.tickets.length + " logged"]); }
     if (procs.indexOf("verify") >= 0) { facts.push(["Legal name", v.name]); facts.push(["Meta reference", (data.verify || {}).ref]); }
     if (procs.indexOf("whatsapp") >= 0) { facts.push(["WhatsApp name", w.display]); facts.push(["Name in Meta", label(D.DNS, w.dnstatus, "none"), 1]); facts.push(["Quality / tier", [{ green: "Green", yellow: "Yellow", red: "Red" }[w.quality], w.tier].filter(Boolean).join(" / ")]); }
+    if (procs.indexOf("hader") >= 0) { var hd = data.hader || {}, hc = window.NameCheck ? window.NameCheck.compare(hd.portfolio != null && hd.portfolio !== "" ? hd.portfolio : v.name, hd.wa).verdict : ""; facts.push(["Hader prerequisites", label(D.HD, hd.status, "not_started"), 1]); if (hc && hc !== "none") facts.push(["Name on WhatsApp", hc === "ok" ? "Exact match" : "Does not match the portfolio"]); }
     if (procs.indexOf("wname") >= 0) { facts.push(["Display name", wn.display]); facts.push(["Name status", label(D.DNS, wn.status, "none"), 1]); var vr = wn.display && window.NameCheck ? window.NameCheck.run(wn.display, wn.legal || v.name, wn.site || v.site).verdict : ""; if (vr && vr !== "none") facts.push(["Name pre-check", { ok: "Looks good", warn: "Check these", bad: "Likely to be rejected" }[vr]]); }
     var hq = procs.indexOf("health") >= 0 ? D.HEALTH.map(function (q, i) { return { q: q[0], a: ((data.health || {}).answers || {})[i] }; }).filter(function (x) { return x.a === "n" || x.a === "u"; }) : [];
     var act = (r.activity || []).slice(0, 3).map(function (x) { return "<tr><td class=\"small\">" + esc(fmtDate(x.at)) + "</td><td>" + esc(x.user || (/^Client/.test(x.text) ? "Client" : "System")) + '</td><td class="note">' + esc(x.text) + "</td></tr>"; }).join("");
@@ -87,7 +90,7 @@
   }
   function fullSheet(r, me) {
     var c = r.client, data = r.data || {}, procs = c.procedures || [], files = r.files || [], cl = data.client || {};
-    var order = ["access", "verify", "whatsapp", "wname", "health"].filter(function (x) { return procs.indexOf(x) >= 0; });
+    var order = ["access", "verify", "whatsapp", "wname", "hader", "health"].filter(function (x) { return procs.indexOf(x) >= 0; });
     var overview = order.map(function (tr) {
       if (tr === "health") { var n = Object.keys((data.health || {}).answers || {}).filter(function (k) { return data.health.answers[k]; }).length, bad = c.health_issues; return "<tr><td>Health check</td><td>" + (n ? (bad ? '<span class="tag bad">' + bad + " to fix</span>" : '<span class="tag ok">All good</span>') : '<span class="tag">Not checked</span>') + "</td><td>" + n + " of " + D.HEALTH.length + " answered</td></tr>"; }
       var s = stepsTable(tr, data, cl);

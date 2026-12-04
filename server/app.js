@@ -12,11 +12,11 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SESSION_MS = 12 * 3600 * 1000;
 const ACCESS = ["none", "investigating", "requested", "claim", "recovered"];
 const VERIFY = ["not_started", "gathering", "domain", "submitted", "approved", "rejected"];
-const SECTIONS = ["access", "verify", "whatsapp", "wname", "health", "client"];
+const SECTIONS = ["access", "verify", "whatsapp", "wname", "hader", "health", "client"];
 const DOCS = { access: ["id", "reg", "bill", "mail", "auth", "note"], verify: ["vreg", "vbill", "vphone", "vsite", "vmail"], whatsapp: ["wname", "wopt", "wlogo"], wname: ["nproof"] };
 const DOC_LABEL = { id: "ID", reg: "Commercial registration", bill: "Utility bill", mail: "Work email", auth: "Proof of authority", note: "Statement about the former admin", vreg: "Commercial registration", vbill: "Utility bill or bank statement", vphone: "Business phone", vsite: "Website", vmail: "Work email", wname: "Evidence of the display name", wopt: "Opt-in proof", wlogo: "Profile photo", nproof: "Evidence of the display name" };
-const TRACKS = ["access", "verify", "whatsapp", "wname", "health"];
-const TRACK_NAME = { access: "Access recovery", verify: "Verification", whatsapp: "WhatsApp API", wname: "WhatsApp name verification", health: "Health check" };
+const TRACKS = ["access", "verify", "whatsapp", "wname", "hader", "health"];
+const TRACK_NAME = { access: "Access recovery", verify: "Verification", whatsapp: "WhatsApp API", wname: "WhatsApp name verification", hader: "Hader onboarding prerequisites", health: "Health check" };
 const normProcs = (v) => (Array.isArray(v) ? TRACKS.filter((t) => v.includes(t)) : []);
 const parseProcs = (c) => { try { return c.procedures ? JSON.parse(c.procedures) : null; } catch { return null; } };
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
@@ -89,7 +89,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     return {
       id: c.id, procedures: parseProcs(c), assigned_to: c.assigned_to || null, assigned_name: assignee(c).name, assigned_active: assignee(c).active, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, email: c.email, country: c.country,
       review_date: c.review_date, notes: c.notes, archived: !!c.archived, created_at: c.created_at, updated_at: c.updated_at,
-      access_status: (data.access && data.access.status) || "none", whatsapp_status: (data.whatsapp && data.whatsapp.status) || "not_started", wa_name_status: (data.whatsapp && data.whatsapp.dnstatus) || "none", wname_status: (data.wname && data.wname.status) || "none", verify_status: (data.verify && data.verify.status) || "not_started",
+      access_status: (data.access && data.access.status) || "none", whatsapp_status: (data.whatsapp && data.whatsapp.status) || "not_started", wa_name_status: (data.whatsapp && data.whatsapp.dnstatus) || "none", wname_status: (data.wname && data.wname.status) || "none", hader_status: (data.hader && data.hader.status) || "not_started", verify_status: (data.verify && data.verify.status) || "not_started",
       client_update: !!(data.client && data.client.submitted && (!data.client.acked || data.client.acked < data.client.submitted)), share_active: !!(c.share_token && (!c.share_expires || c.share_expires > now())),
       health_issues: Object.values(answers).filter((a) => a === "n").length, health_answered: Object.values(answers).filter(Boolean).length,
     };
@@ -128,6 +128,8 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     [/^verify\.docs\.(vreg|vbill|vphone|vsite|vmail)$/, (v) => (["need", "requested", "have"].includes(v) ? v : null)],
     [/^whatsapp\.(display|legal|site|number)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
     [/^wname\.(display|legal|site|number)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
+    [/^hader\.(portfolio|wa)$/, (v) => (typeof v === "string" ? str(v, 300) : null)],
+    [/^client\.steps\.hader\.[0-1]$/, (v) => (typeof v === "boolean" ? v : null)],
     [/^wname\.docs\.nproof$/, (v) => (["need", "requested", "have"].includes(v) ? v : null)],
     [/^client\.steps\.wname\.[0-5]$/, (v) => (typeof v === "boolean" ? v : null)],
     [/^whatsapp\.docs\.(wname|wopt|wlogo)$/, (v) => (["need", "requested", "have"].includes(v) ? v : null)],
@@ -153,10 +155,11 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     const files = () => q("SELECT id,doc,name,size,at FROM files WHERE client_id = ? AND by_client = 1 ORDER BY id").all(id);
     if (!m[2] && method === "GET") {
       if (!c.share_seen || Date.now() - Date.parse(c.share_seen) > 60000) q("UPDATE clients SET share_seen = ? WHERE id = ?").run(now(), id);
-      const a = data.access || {}, v = data.verify || {}, h = data.health || {}, cl = data.client || {}, w = data.whatsapp || {}, wn = data.wname || {};
+      const a = data.access || {}, v = data.verify || {}, h = data.health || {}, cl = data.client || {}, w = data.whatsapp || {}, wn = data.wname || {}, hd = data.hader || {};
       return json(200, { client: { name: c.name, contact: c.contact_name }, tracks: JSON.parse(c.share_tracks || JSON.stringify(TRACKS)).filter((t) => (parseProcs(c) || TRACKS).includes(t)), expires: c.share_expires,
         access: { steps: a.steps || {}, who: a.who || "", contact: a.contact || "", page: a.page || "", docs: a.docs || {} },
         verify: { steps: v.steps || {}, details: v.details || {}, docs: v.docs || {} },
+        hader: { steps: hd.steps || {}, portfolio: hd.portfolio || "", wa: hd.wa || "", status: hd.status || "not_started" },
         wname: { steps: wn.steps || {}, docs: wn.docs || {}, display: wn.display || "", legal: wn.legal || "", site: wn.site || "", number: wn.number || "", status: wn.status || "none" },
         whatsapp: { steps: w.steps || {}, docs: w.docs || {}, display: w.display || "", legal: w.legal || "", site: w.site || "", number: w.number || "", dnstatus: w.dnstatus || "none" }, health: { answers: h.answers || {}, notes: h.notes || {} },
         input: { steps: cl.steps || {}, submitted: cl.submitted || null }, files: files() });
@@ -234,6 +237,26 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       return json(200, { ok: true });
     }
 
+    if (p === "/api/clients/bulk-assign" && method === "POST") {
+      const b = await body(req);
+      const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500) : [];
+      if (!ids.length) throw bad("Select at least one client.");
+      if (b.assigned_to === undefined) throw bad("Choose who to assign them to.");
+      const owner = pickAssignee(b.assigned_to, me), ownerName = owner ? q("SELECT name FROM users WHERE id = ?").get(owner).name : "";
+      let changed = 0, unchanged = 0, missing = 0;
+      db.exec("BEGIN");
+      try {
+        for (const id of ids) {
+          const c = q("SELECT id, assigned_to FROM clients WHERE id = ?").get(id);
+          if (!c) { missing++; continue; }
+          if ((c.assigned_to || null) === owner) { unchanged++; continue; }
+          q("UPDATE clients SET assigned_to = ?, updated_at = ? WHERE id = ?").run(owner, now(), id);
+          log(id, me.id, "event", owner ? "Assigned to " + ownerName : "Unassigned"); changed++;
+        }
+        db.exec("COMMIT");
+      } catch (e) { db.exec("ROLLBACK"); throw e; }
+      return json(200, { changed, unchanged, missing });
+    }
     if (p === "/api/team" && method === "GET") return json(200, { users: q("SELECT id, name FROM users WHERE active = 1 ORDER BY name").all() });
     /* team */
     if (p === "/api/users" && method === "GET") { admin(); return json(200, { users: q("SELECT * FROM users ORDER BY name").all().map(publicUser) }); }
@@ -323,6 +346,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
         const logs = Array.isArray(b._log) ? b._log.slice(0, 5).map((x) => str(x, 240)).filter(Boolean) : []; delete b._log;
         if (m[3] === "access" && b.status !== undefined && !ACCESS.includes(b.status)) throw bad("Unknown access status.");
         if (m[3] === "verify" && b.status !== undefined && !VERIFY.includes(b.status)) throw bad("Unknown verification status.");
+        if (m[3] === "hader" && b.status !== undefined && !["not_started", "checking", "ready", "blocked"].includes(b.status)) throw bad("Unknown Hader onboarding status.");
         if (m[3] === "wname" && b.status !== undefined && !["none", "review", "approved", "rejected"].includes(b.status)) throw bad("Unknown display name status.");
         if (m[3] === "whatsapp") {
           if (b.status !== undefined && !["not_started", "preparing", "number", "review", "live", "problem"].includes(b.status)) throw bad("Unknown WhatsApp status.");
@@ -330,7 +354,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
           if (b.quality !== undefined && !["", "green", "yellow", "red"].includes(b.quality)) throw bad("Unknown quality rating.");
         }
         data[m[3]] = b;
-        const label = { access: ["Access status", {}], verify: ["Verification status", {}], whatsapp: ["WhatsApp status", {}], wname: ["Display name status", {}] }[m[3]];
+        const label = { access: ["Access status", {}], verify: ["Verification status", {}], whatsapp: ["WhatsApp status", {}], wname: ["Display name status", {}], hader: ["Hader onboarding status", {}] }[m[3]];
         if (label && b.status !== undefined && b.status !== before.status) log(id, me.id, "status", `${label[0]}: ${(before.status || (m[3] === "access" || m[3] === "wname" ? "none" : "not_started")).replace("_", " ")} → ${b.status.replace("_", " ")}`);
         logs.forEach((l) => log(id, me.id, "step", l));
         q("UPDATE clients SET data = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(data), now(), id);

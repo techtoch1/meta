@@ -67,6 +67,12 @@
         { t: "Meta’s decision", w: "aligned", why: "Meta usually answers within a few days. The result shows here.", dn: true },
         { t: "If the name is rejected", w: "both", why: "We use the reason Meta gives, adjust the name or the evidence together with you, and resubmit." }
       ] },
+    hader: { icon: "badge", title: "Get ready for Hader onboarding", lead: "Two things need to be true before we start: you have full access to your business portfolio, and your business name is exactly the same on WhatsApp.",
+      docs: [],
+      steps: [
+        { t: "Make sure you have full access to your business portfolio", w: "client", why: "You need full control (admin) of your business portfolio. Open it, go to People, and check your name shows full control. If it doesn’t, tell us and we’ll help you get it.", path: ["Business settings", "Users", "People"], link: ["Open Business Settings", BS] },
+        { t: "Use the exact same business name on WhatsApp", w: "client", why: "Your business name on WhatsApp must be exactly the same as on your business portfolio: the same spelling, spacing, capital letters and punctuation. Type both below and we check them straight away.", inputs: [["hader.portfolio", "Business name on your business portfolio"], ["hader.wa", "Business name on WhatsApp"]], cmp: true }
+      ] },
     health: { icon: "shield", title: "Check that your accounts are safe", lead: "Six quick questions. If you’re not sure, choose “Not sure” and Aligned will help you check.",
       qs: [["Can at least two people in your company fully manage your Page?", "Add a second admin so one person leaving never locks you out."], ["Does your own company’s business account own your Page, Instagram and ad account?", "If an agency or old employee owns them, you could lose them."], ["Have people who left, and old agencies, been removed from your accounts?", "Remove anyone you don’t recognise or who no longer works with you."], ["Is two-step login turned on for everyone who manages your accounts?", "This stops most account thefts."], ["Has Meta verified your business?", "Verification unlocks higher limits and WhatsApp business tools."], ["Is the contact email on your business account a company email?", "Not a personal Gmail or a former employee’s mailbox."]] }
   };
@@ -103,6 +109,7 @@
     if (s.link) body += '<p><a class="btn ghost sm" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener noreferrer">' + esc(s.link[0]) + " " + ic("ext", "ic s") + "</a></p>";
     if (s.tpl) body += '<h4>Message to send (fill in the [brackets])</h4><div class="msg" id="tpl_' + key + '">' + esc(s.tpl(D.client.name)) + '</div><p><button class="btn ghost sm" data-act="copyel" data-el="tpl_' + key + '">Copy message</button></p>';
     if (s.inputs) body += '<div class="fieldgrid">' + s.inputs.map(function (x) { return '<div class="field"><label for="in_' + x[0] + '">' + esc(x[1]) + '</label><input type="text" id="in_' + x[0] + '" data-set="' + x[0] + '" value="' + esc(get(x[0]) || "") + '"></div>'; }).join("") + "</div>";
+    if (s.cmp) body += '<div id="cmpres" class="ncbox">' + window.NameCheck.compareHtml(window.NameCheck.compare(get("hader.portfolio"), get("hader.wa"))) + "</div>";
     if (s.nc) body += '<div id="ncres" class="ncbox">' + window.NameCheck.html(window.NameCheck.run(get(tr + ".display") || "", get(tr + ".legal") || "", get(tr + ".site") || "")) + "</div>";
     if (s.dn) { var dn = (tr === "wname" ? (D.wname && D.wname.status) : (D.whatsapp && D.whatsapp.dnstatus)) || "none"; body += '<p><span class="chip ' + ({ none: "none", review: "warn", approved: "ok", rejected: "bad" }[dn]) + '">' + ({ none: "Not submitted yet", review: "Meta is reviewing the name", approved: "Name approved", rejected: "Name needs changing" }[dn]) + "</span></p>"; }
     if (s.who) body += '<div class="fieldgrid"><div class="field"><label for="in_who">Who set the Page up?</label><select id="in_who" data-set="access.who">' + [["", "Not sure"], ["former", "A former employee"], ["agency", "An agency or freelancer"], ["developer", "Our website developer"], ["family", "A family member or friend"]].map(function (o) { return '<option value="' + o[0] + '"' + ((get("access.who") || "") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></div><div class="field"><label for="in_contact">How can they be reached? (phone, WhatsApp or email)</label><input type="text" id="in_contact" data-set="access.contact" value="' + esc(get("access.contact") || "") + '"></div></div>';
@@ -139,7 +146,8 @@
 
   /* ---------- events ---------- */
   document.addEventListener("input", function (e) {
-    var t = e.target; if (t.dataset && t.dataset.set && t.type === "text") { queue(t.dataset.set, t.value); var mm = t.dataset.set.match(/^(whatsapp|wname)\.(display|legal|site)$/); if (mm) { var el = document.getElementById("ncres"); if (el) el.innerHTML = window.NameCheck.html(window.NameCheck.run(get(mm[1] + ".display") || "", get(mm[1] + ".legal") || "", get(mm[1] + ".site") || "")); } }
+    var t = e.target; if (t.dataset && t.dataset.set && t.type === "text") { queue(t.dataset.set, t.value); if (/^hader\.(portfolio|wa)$/.test(t.dataset.set)) { var ce = document.getElementById("cmpres"); if (ce) ce.innerHTML = window.NameCheck.compareHtml(window.NameCheck.compare(get("hader.portfolio"), get("hader.wa"))); }
+      var mm = t.dataset.set.match(/^(whatsapp|wname)\.(display|legal|site)$/); if (mm) { var el = document.getElementById("ncres"); if (el) el.innerHTML = window.NameCheck.html(window.NameCheck.run(get(mm[1] + ".display") || "", get(mm[1] + ".legal") || "", get(mm[1] + ".site") || "")); } }
   });
   document.addEventListener("change", function (e) {
     var t = e.target; if (!t.dataset || !t.dataset.set) return;
@@ -179,7 +187,7 @@
   /* ---------- start + live refresh ---------- */
   api("GET", "").then(function (r) {
     D = r; render();
-    var m = location.hash.match(/^#(access|verify|whatsapp|wname|health)(?:-(\d+))?$/);
+    var m = location.hash.match(/^#(access|verify|whatsapp|wname|hader|health)(?:-(\d+))?$/);
     if (m) { var el = document.getElementById(m[2] ? "step-" + m[1] + "-" + m[2] : m[1]); if (el) { if (m[2]) { open[m[1] + "-" + m[2]] = true; el.querySelector(".sb").hidden = false; el.querySelector(".sbtn").setAttribute("aria-expanded", "true"); el.classList.add("focus"); } el.scrollIntoView({ behavior: "smooth", block: "start" }); } }
   }).catch(function (e) { error(e.status === 410 ? "This link has expired." : "This link isn’t valid."); });
   setInterval(function () {

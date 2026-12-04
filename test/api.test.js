@@ -278,3 +278,39 @@ test("clients can be assigned to team members", async () => {
   const row = (await call(base, "GET", "/api/clients", null, admin)).json.clients.find((x) => x.id === given.id); assert.equal(row.assigned_active, false);
   assert.deepEqual((await call(base, "GET", "/api/team", null, admin)).json.users.map((u) => u.name), ["Boss"]);
 });
+
+test("bulk reassign: only the selected clients change, with checks and history", async () => {
+  const { server, base } = await boot();
+  const admin = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const amal = (await call(base, "POST", "/api/users", { email: "amal@x.com", name: "Amal", role: "member", password: "longenough-1" }, admin)).json.user;
+  const mem = (await call(base, "POST", "/api/login", { email: "amal@x.com", password: "longenough-1" })).cookie;
+  const mk = async (n) => (await call(base, "POST", "/api/clients", { name: n, procedures: ["verify"] }, admin)).json.client.id;
+  const [a, b, c] = [await mk("A"), await mk("B"), await mk("C")];
+  assert.equal((await call(base, "POST", "/api/clients/bulk-assign", { ids: [], assigned_to: amal.id }, mem)).status, 400);
+  assert.equal((await call(base, "POST", "/api/clients/bulk-assign", { ids: [a] }, mem)).status, 400);            // must choose explicitly
+  assert.equal((await call(base, "POST", "/api/clients/bulk-assign", { ids: [a], assigned_to: 9999 }, mem)).status, 400);
+  assert.equal((await call(base, "POST", "/api/clients/bulk-assign", { ids: [a] }, null)).status, 401);
+  const r = await call(base, "POST", "/api/clients/bulk-assign", { ids: [a, b, 12345, "x"], assigned_to: amal.id }, mem);
+  assert.deepEqual(r.json, { changed: 2, unchanged: 0, missing: 1 });
+  const rows = (await call(base, "GET", "/api/clients", null, admin)).json.clients; const by = (id) => rows.find((x) => x.id === id);
+  assert.equal(by(a).assigned_name, "Amal"); assert.equal(by(b).assigned_name, "Amal"); assert.equal(by(c).assigned_name, "Boss");   // C untouched
+  assert.deepEqual((await call(base, "POST", "/api/clients/bulk-assign", { ids: [a, b], assigned_to: amal.id }, mem)).json, { changed: 0, unchanged: 2, missing: 0 });
+  assert.equal((await call(base, "POST", "/api/clients/bulk-assign", { ids: [a, b], assigned_to: null }, admin)).json.changed, 2);
+  const acts = (await call(base, "GET", `/api/clients/${a}`, null, admin)).json.activity.map((x) => x.text);
+  assert.ok(acts.includes("Assigned to Amal")); assert.ok(acts.includes("Unassigned"));
+});
+
+test("hader onboarding prerequisites: own procedure, limited client fields", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const id = (await call(base, "POST", "/api/clients", { name: "Hader Co", procedures: ["hader"] }, c)).json.client.id;
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hader`, { status: "maybe" }, c)).status, 400);
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hader`, { status: "checking", portfolio: "Hader Co SAL", wa: "Hader Co SAL" }, c)).status, 200);
+  const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["hader", "verify"] }, c)).json.share; assert.deepEqual(sh.tracks, ["hader"]);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "hader.wa": "Hader Co", "client.steps.hader.0": true } })).status, 200);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "hader.status": "ready" } })).status, 400);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "client.steps.hader.5": true } })).status, 400);
+  assert.equal((await pub(base, sh.token, "POST", "/files?doc=hader:x&name=a.pdf", null, Buffer.from("%PDF-1.4 x"))).status, 400);
+  const v = (await pub(base, sh.token, "GET", "")).json; assert.equal(v.hader.wa, "Hader Co"); assert.equal(v.hader.portfolio, "Hader Co SAL"); assert.equal(v.hader.status, "checking");
+  assert.equal((await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id).hader_status, "checking");
+});
