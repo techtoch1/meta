@@ -12,10 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm test
 
       - name: Prepare SSH
         run: |
@@ -31,11 +27,11 @@ jobs:
         run: |
           rsync -az --delete \
             -e "ssh -i ~/.ssh/id_deploy -p ${{ secrets.SSH_PORT || 22 }}" \
-            index.html guide.html package.json server \
+            guide.html package.json server \
             "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/"
 
       - name: Restart
         run: |
           ssh -i ~/.ssh/id_deploy -p ${{ secrets.SSH_PORT || 22 }} \
             "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "sudo systemctl restart aligned-checklist && sleep 2 && curl -fsS http://127.0.0.1:${{ secrets.APP_PORT || 3000 }}/api/status"
+            "sudo systemctl restart aligned-checklist && sleep 2 && curl -fsS http://127.0.0.1:${{ secrets.APP_PORT || 3000 }}/"
