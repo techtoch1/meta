@@ -29,18 +29,73 @@
   function opts(list, v) { return list.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === v ? " selected" : "") + ">" + esc(a[1]) + "</option>"; }).join(""); }
 
   var ASSETS = ["Business Portfolio", "Facebook Page", "Instagram account", "Ad account(s)", "WhatsApp account", "WhatsApp number(s)", "Pixel / dataset", "Verified domain", "Product catalog", "Other"];
-  var STEPS_ACCESS = [
-    ["Asset IDs recorded", "Page ID, Business Portfolio ID, ad account and WhatsApp IDs, URLs."],
-    ["Find the current admin", "Page transparency section; former staff, past agencies, the web developer. Search company mailboxes for old facebookmail.com role invitations."],
-    ["Ask the admin to re-add the client, or send a request", "From the client’s portfolio: Business Settings → Accounts → Pages → request access."],
-    ["Prepare the claimant’s profile", "Owner or authorised representative: real name, 2FA on, not restricted. The claim must come from them, not from Aligned."],
-    ["Collect documents", "Names and addresses must match exactly across all documents."],
-    ["Submit the claim through Meta support", "Include IDs and a short explanation."],
-    ["Follow up until resolved", "Tickets are often closed automatically. Reopen and log every ticket."],
-    ["Lock down once access is back", "Backup admin, 2FA, move assets into the client’s own portfolio."]
-  ];
-  var DOCS = [["id", "Government ID of the claimant", "Name must match the Facebook profile submitting the claim."], ["reg", "Commercial registration", "Showing the legal business name."], ["bill", "Utility bill or official document", "Business name and address, recent."], ["mail", "Company-domain email for the claimant", "Ideally on a domain verified in the portfolio."], ["auth", "Proof the claimant is authorised", "Owner, or a signed authorisation letter on letterhead."], ["note", "Statement about the former admin", "Who they were and when they left."]];
-  var STEPS_VERIFY = [["Papers gathered", "Registration, utility bill or bank statement, business phone, website, work email."], ["Details match everywhere", "Legal name and address identical on papers, Business info and website."], ["Domain added to the portfolio", "Brand safety → Domains, DNS TXT record on the client’s domain."], ["Verification started in Meta", "Security Center → Start verification. Upload the papers."], ["Meta’s decision received", "If rejected, fix the mismatch Meta mentions and resubmit."]];
+  var WHO = { client: ["Client does this", "info"], aligned: ["Aligned does this", "none"], both: ["Together", "warn"] };
+  var BS = "https://business.facebook.com/settings", HELP = "https://www.facebook.com/business/help";
+  var WHOSET = { former: "a former employee", agency: "an agency or freelancer", developer: "our website developer", family: "a family member or friend" };
+  function ctx() { var c = cur.client, a = cur.data.access || {}; return { client: c.name, contact: c.contact_name, page: a.page, who: WHOSET[a.who] || "someone outside our team" }; }
+  var TRACKS = {
+    access: { name: "Access recovery", list: ACCESS,
+      docs: [["id", "Government ID of the claimant", "Name must match the Facebook profile submitting the claim."], ["reg", "Commercial registration", "It must show the legal business name."], ["bill", "Utility bill or official document", "Business name and address, recent."], ["mail", "Company-domain email for the claimant", "Ideally on a domain verified in the portfolio."], ["auth", "Proof the claimant is authorised", "The owner, or a signed authorisation letter on company letterhead."], ["note", "Statement about the former admin", "Who they were and when they left, for example “left the company in March 2024”."]],
+      steps: [
+        { t: "Record the asset IDs", who: "aligned", why: "Meta support can’t act on a claim without IDs. Write down the Page name, link and ID, plus any Business Portfolio, ad account and WhatsApp IDs.", tab: ["assets", "Open the Assets tab"] },
+        { t: "Find out who the current admin is", who: "both", why: "Check the Page’s transparency section. Ask the client about former staff, past agencies, the web developer and family members. Search the client’s company mailboxes for old emails from facebookmail.com that show role invitations.", path: ["Page", "About", "Page transparency"] },
+        { t: "Ask the admin to re-add the client, or send an access request", who: "both", why: "Most cases are solved here, without contacting Meta. From the client’s own business account, request access to the Page. Any active admin receives the request.", path: ["Business settings", "Accounts", "Pages", "Add", "Request access"], link: ["Open Business Settings", BS],
+          tpl: function (x) { return "Hi [their name],\n\nWe are getting full control of " + x.client + "’s Facebook and Instagram business pages" + (x.page ? " (" + x.page + ")" : "") + ", which " + x.who + " set up. Could you please:\n\n1. Open the Page and go to Settings, then Page access.\n2. Add [name of the person who will manage it] with full control.\n3. Tell us once it’s done.\n\nThank you."; } },
+        { t: "Prepare the claimant’s profile", who: "client", why: "The claim must come from the owner or an authorised representative, not from Aligned. Their Facebook profile needs their real name, two-step login turned on, and no restrictions." },
+        { t: "Collect the documents", who: "both", why: "Names and addresses must be identical across every document, down to the spelling.", docs: ["id", "reg", "bill", "mail", "auth", "note"] },
+        { t: "Submit the claim to Meta support", who: "client", why: "Use the page-access or admin-dispute route. Include the IDs and a short explanation. Aligned prepares everything, but the claim has to be sent from the claimant’s own profile.", link: ["Open Meta Business Help Centre", HELP],
+          tpl: function (x) { return "Hello,\n\nI am the [owner / authorised representative] of " + x.client + ". The Facebook Page " + (x.page || "[Page link]") + " was set up by " + x.who + " who no longer works with us (left in [month and year]). We can’t reach them, and nobody at our company has admin access any more.\n\nI am attaching our commercial registration, my government ID and proof that I am authorised to act for the company. Please give my profile ([link to my Facebook profile]) admin access to the Page.\n\nThank you,\n[Name]\n" + x.client; } },
+        { t: "Follow up until it is resolved", who: "aligned", why: "Tickets are often closed automatically. Reopen them, log every ticket in the log below, and escalate through ad-account or Meta Verified support if available." },
+        { t: "Lock it down once access is back", who: "both", why: "Add a backup admin, turn on two-step login for every admin, use a company email, and move the assets into the client’s own business account. Then run the Health check tab.", path: ["Business settings", "People", "Add"], link: ["Open Business Settings", BS], tab: ["health", "Open the Health check"] }
+      ] },
+    verify: { name: "Verification", list: VERIFY,
+      docs: [["vreg", "Commercial registration", "It must show the legal business name."], ["vbill", "Utility bill or bank statement", "Business name and address, recent."], ["vphone", "A phone number in the business’s name", "One that can receive a call or text."], ["vsite", "Website with business name and contact details", "It should look like a real business."], ["vmail", "Work email on the website’s domain", "For example name@company.com, not Gmail."]],
+      steps: [
+        { t: "Gather the business papers", who: "client", why: "Have everything ready before starting. It saves days.", docs: ["vreg", "vbill", "vphone", "vsite", "vmail"] },
+        { t: "Make every detail match exactly", who: "both", why: "The most common reason Meta says no is a small difference between documents. Fill in the details card below and use those exact words on the papers, in Business info and on the website." },
+        { t: "Add the website domain to the business account", who: "aligned", why: "This proves the website belongs to the client. Add a DNS TXT record on the client’s domain (Aligned can add it) and note it below.", path: ["Business settings", "Brand safety", "Domains", "Add"], link: ["Open Business Settings", BS] },
+        { t: "Start the verification in Meta", who: "both", why: "Meta walks through uploading the papers. Type the details exactly as on the documents.", path: ["Business settings", "Security Center", "Start verification"], link: ["Open Business Settings", BS] },
+        { t: "Record Meta’s decision", who: "aligned", why: "Meta replies by email, often within a few days but sometimes longer. If it says no, fix the mismatch it mentions and resubmit. Set the status above to Verified or Rejected." }
+      ] }
+  };
+  var openSteps = {}, pendingLog = {}, curTab = "overview";
+  function sst(tr, i) { var v = ((cur.data[tr] || {}).steps || {})[i]; if (v === true) return "done"; return v === "active" || v === "done" || v === "skip" ? v : "todo"; }
+  function dst(tr, id) { var v = ((cur.data[tr] || {}).docs || {})[id]; return v === "have" || v === "requested" ? v : "need"; }
+  var STCHIP = { todo: ["To do", "none"], active: ["In progress", "warn"], done: ["Done", "ok"], skip: ["Skipped", "none"] };
+  var DCHIP = { need: ["Needed", "bad"], requested: ["Requested", "warn"], have: ["Have it", "ok"] };
+  function docDef(tr, id) { return TRACKS[tr].docs.filter(function (d) { return d[0] === id; })[0]; }
+  function docSeg(tr, id) { var v = dst(tr, id), n = "d_" + tr + id; return '<div class="seg" role="radiogroup" aria-label="Status of ' + esc(docDef(tr, id)[1]) + '">' + [["need", "Needed", "n"], ["requested", "Requested", "u"], ["have", "Have it", "y"]].map(function (o) { return '<input type="radio" id="' + n + o[0] + '" name="' + n + '" data-s="' + tr + '" data-k="docs.' + id + '" value="' + o[0] + '"' + (v === o[0] ? " checked" : "") + '><label class="' + o[2] + '" for="' + n + o[0] + '">' + o[1] + "</label>"; }).join("") + "</div>"; }
+  function docRow(tr, id) { var d = docDef(tr, id); return '<div class="docrow"><div><div class="t">' + esc(d[1]) + '</div><div class="d">' + esc(d[2]) + '</div><input type="text" class="docnote" aria-label="Note for ' + esc(d[1]) + '" placeholder="Where is it saved? Any note" data-s="' + tr + '" data-k="docnotes.' + id + '" value="' + esc(getPath(cur.data[tr] || {}, "docnotes." + id) || "") + '"></div>' + docSeg(tr, id) + "</div>"; }
+  function stepCard(tr, i) {
+    var s = TRACKS[tr].steps[i], st = sst(tr, i), key = tr + i, open = openSteps[key] !== undefined ? openSteps[key] : st === "active", w = WHO[s.who];
+    var body = '<p>' + esc(s.why) + "</p>";
+    if (s.path) body += '<div class="path">' + s.path.map(function (p, j) { return (j ? '<svg class="ic s" aria-hidden="true"><use href="#i-chev"/></svg>' : "") + "<span>" + esc(p) + "</span>"; }).join("") + "</div>";
+    var links = ""; if (s.link) links += '<a class="btn ghost sm" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener">' + esc(s.link[0]) + " " + ic("ext", "ic s") + "</a> ";
+    if (s.tab) links += '<a class="btn plain sm" href="#/clients/' + cur.client.id + "/" + s.tab[0] + '">' + esc(s.tab[1]) + "</a>"; if (links) body += '<p class="linkrow">' + links + "</p>";
+    if (s.tpl) body += '<h4>Message to send (edit the [brackets])</h4><div class="msg" id="tpl_' + key + '">' + esc(s.tpl(ctx())) + '</div><p><button class="btn ghost sm" data-act="copyel" data-el="tpl_' + key + '">Copy message</button></p>';
+    if (s.docs && s.docs.length) body += "<h4>Documents needed for this step</h4>" + s.docs.map(function (id) { return docRow(tr, id); }).join("");
+    body += '<div class="field"><label for="sn_' + key + '">Notes for this step</label><textarea id="sn_' + key + '" data-s="' + tr + '" data-k="stepnotes.' + i + '">' + esc(getPath(cur.data[tr] || {}, "stepnotes." + i) || "") + "</textarea></div>";
+    function bt(cls, to, label) { return '<button class="btn ' + cls + ' sm" data-act="stepset" data-track="' + tr + '" data-i="' + i + '" data-to="' + to + '">' + label + "</button>"; }
+    var prim = st === "todo" ? bt("", "active", "Start step") : st === "active" ? bt("", "done", ic("check", "ic s") + "Mark done") : bt("plain", "todo", "Reopen");
+    var sec = st === "todo" ? bt("plain", "skip", "Skip this step") : st === "active" ? bt("plain", "todo", "Back to to do") : "";
+    return '<div class="stepcard ' + st + '"><div class="sh"><button type="button" class="sbtn" data-act="togglestep" data-key="' + key + '" aria-expanded="' + open + '"><span class="num">' + (i + 1) + '</span><span class="tt">' + esc(s.t) + '</span></button><span class="chip ' + w[1] + ' who">' + w[0] + '</span><span class="chip ' + STCHIP[st][1] + '">' + STCHIP[st][0] + "</span>" + prim + "</div>" +
+      '<div class="sb" ' + (open ? "" : "hidden") + ">" + body + (sec ? '<div class="sact">' + sec + "</div>" : "") + "</div></div>";
+  }
+  function progress(tr) {
+    var n = TRACKS[tr].steps.length, skip = 0, done = 0; for (var i = 0; i < n; i++) { var s = sst(tr, i); if (s === "skip") skip++; if (s === "done") done++; }
+    var tot = n - skip, pct = tot ? Math.round(done / tot * 100) : 0;
+    return '<div class="progress"><div class="pbar"><i data-w="' + pct + '"></i></div><span>' + done + " of " + tot + " steps done</span></div>";
+  }
+  function nextAction() {
+    var cand = null;
+    ["access", "verify"].forEach(function (tr) {
+      if (cand) return; var started = TRACKS[tr].steps.some(function (_, i) { return sst(tr, i) !== "todo"; }); if (!started) return;
+      var n = TRACKS[tr].steps.length, i, pick = -1; for (i = 0; i < n; i++) if (sst(tr, i) === "active") { pick = i; break; }
+      if (pick < 0) for (i = 0; i < n; i++) if (sst(tr, i) === "todo") { pick = i; break; }
+      if (pick >= 0) cand = { tr: tr, i: pick, active: sst(tr, pick) === "active" };
+    });
+    return cand;
+  }
   var HEALTH = [
     ["Do at least two people at the client have full control?", "Owner plus a trusted backup."], ["Are the Page, Instagram and ad account owned by the client’s own portfolio?", "Not an agency or ex-employee’s portfolio."],
     ["Are former employees and old agencies removed?", "Remove anyone who has left or is unknown."], ["Is two-factor on for every admin?", "Authenticator app preferred."],
@@ -107,19 +162,22 @@
   }
 
   /* ---------- client page ---------- */
-  var TABS = [["overview", "Overview"], ["assets", "Assets"], ["access", "Access recovery"], ["verify", "Verification"], ["health", "Health check"], ["activity", "Activity"]];
+  var TABS = [["overview", "Overview"], ["assets", "Assets"], ["access", "Access recovery"], ["verify", "Verification"], ["documents", "Documents"], ["health", "Health check"], ["activity", "Activity"]];
   function viewClient(id, tab) {
     tab = TABS.some(function (t) { return t[0] === tab; }) ? tab : "overview";
-    if (cur && String(cur.client.id) === String(id)) return paintClient(tab);
+    if (cur && String(cur.client.id) === String(id)) {
+      if (tab !== "activity" && tab !== "overview") return paintClient(tab);
+      return flushAll().then(function () { return api("GET", "/api/clients/" + id); }).then(function (r) { cur = r; paintClient(tab); }).catch(function () { paintClient(tab); });
+    }
     root.innerHTML = shell("clients", '<p class="muted">Loading…</p>');
     api("GET", "/api/clients/" + id).then(function (r) { cur = r; paintClient(tab); }).catch(function (e) { root.innerHTML = shell("clients", '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="err">' + esc(e.message) + "</div>"); });
   }
   function headChips() { return chip(ACCESS, (cur.data.access || {}).status || "none") + " " + chip(VERIFY, (cur.data.verify || {}).status || "not_started"); }
-  function paintClient(tab) {
-    var c = cur.client;
+  function paintClient(tab, keep) {
+    var c = cur.client; curTab = tab; var sy = window.scrollY;
     var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions" id="chips">' + headChips() + "</div></div>" +
       '<div class="tabs" role="tablist">' + TABS.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab">' + T[tab]() + "</div>";
-    root.innerHTML = shell("clients", inner); window.scrollTo(0, 0);
+    root.innerHTML = shell("clients", inner); document.querySelectorAll(".pbar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); window.scrollTo(0, keep ? sy : 0);
   }
   function savedBar() { return '<div class="head head-s"><span class="muted small">Changes save automatically.</span><span class="saved" id="saved" role="status"></span></div>'; }
   function tx(s, k, label, extra) { var v = getPath(cur.data[s] || {}, k); return '<div class="field"><label for="f_' + s + k + '">' + label + '</label><input type="text" id="f_' + s + k + '" data-s="' + s + '" data-k="' + k + '" value="' + esc(v || "") + '"' + (extra || "") + "></div>"; }
@@ -132,7 +190,9 @@
     overview: function () {
       var c = cur.client, d = cur.data, h = d.health && d.health.answers ? Object.keys(d.health.answers).filter(function (k) { return d.health.answers[k]; }).length : 0;
       var f = function (k, l, t) { return '<div class="field"><label for="o_' + k + '">' + l + '</label><input id="o_' + k + '" type="' + (t || "text") + '" data-o="' + k + '" value="' + esc(c[k] || "") + '"></div>'; };
-      return '<div class="summary"><div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + '</div><div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + '</div><div class="panel"><span class="lbl">Health check</span>' +
+      var na = nextAction(), nxt = na ? '<div class="panel next"><span class="lbl">Next action</span><h2>' + esc(TRACKS[na.tr].name) + ", step " + (na.i + 1) + ": " + esc(TRACKS[na.tr].steps[na.i].t) + '</h2><p class="muted">' + esc(TRACKS[na.tr].steps[na.i].why) + '</p><button class="btn" data-act="openstep" data-track="' + na.tr + '" data-i="' + na.i + '">' + (na.active ? "Continue this step" : "Start this step") + "</button></div>"
+        : '<div class="panel next"><span class="lbl">Next action</span><h2>Nothing started yet</h2><p class="muted">Choose what this client needs. Each track walks you through it step by step.</p><div class="toolbar"><a class="btn" href="#/clients/' + c.id + '/access">Start access recovery</a><a class="btn ghost" href="#/clients/' + c.id + '/verify">Start verification</a></div></div>';
+      return nxt + '<div class="summary"><div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + '</div><div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + '</div><div class="panel"><span class="lbl">Health check</span>' +
         (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div></div>" +
         '<div class="panel"><h2>Client details</h2><div class="grid2">' + f("name", "Business name") + f("country", "Country") + f("contact_name", "Contact person") + f("contact_role", "Their role") + f("phone", "Phone") + f("email", "Email", "email") + f("review_date", "Next review date", "date") + "</div>" +
         '<div class="field"><label for="o_notes">Notes</label><textarea id="o_notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn" data-act="savedetails">Save details</button>' +
@@ -148,19 +208,29 @@
         }).join("") + "</tbody></table></div></div>";
     },
     access: function () {
-      var a = cur.data.access || {}, t = a.tickets || [];
-      return savedBar() + '<div class="panel"><h2>Where things stand</h2><div class="grid2">' + sel("access", "status", "Status", ACCESS) + sel("access", "who", "Who set the Page up?", [["", "Not known"], ["former", "A former employee"], ["agency", "An agency or freelancer"], ["developer", "The website developer"], ["family", "A family member or friend"]]) +
-        tx("access", "contact", "Their contact (if known)") + tx("access", "page", "Page link or ID") + "</div>" + ta("access", "notes", "Notes") + "</div>" +
-        '<div class="panel"><h2>Steps</h2><p class="muted">Work through them in order. Most cases are solved at steps 2 or 3 without contacting Meta.</p>' + STEPS_ACCESS.map(function (s, i) { return cb("access", "steps." + i, (i + 1) + ". " + s[0], s[1]); }).join("") + "</div>" +
-        '<div class="panel"><h2>Documents for the claim</h2>' + DOCS.map(function (d) { return '<div class="docrow"><div><div class="t">' + esc(d[1]) + '</div><div class="d">' + esc(d[2]) + "</div></div>" + seg3("access", "docs." + d[0], ["have", "missing"], ["Have", "Missing"], ["y", "n"]) + "</div>"; }).join("") + "</div>" +
+      var a = cur.data.access || {}, tk = a.tickets || [];
+      return savedBar() + '<div class="panel"><h2>Where things stand</h2><div class="grid2">' + sel("access", "status", "Status", ACCESS) + sel("access", "who", "Who set the Page up?", [["", "Not known"], ["former", "A former employee"], ["agency", "An agency or freelancer"], ["developer", "The website developer"], ["family", "A family member or friend"]]) + tx("access", "contact", "Their contact (if known)") + tx("access", "page", "Page link or ID") + "</div>" + ta("access", "notes", "Notes") + "</div>" +
+        '<div class="panel"><h2>Guided steps</h2><p class="muted">Start a step to open it. Each one shows where to click in Meta, the message to send and the documents needed. Most cases are solved at steps 2 or 3 without contacting Meta.</p>' + progress("access") + TRACKS.access.steps.map(function (s, i) { return stepCard("access", i); }).join("") + "</div>" +
         '<div class="panel"><h2>Meta support ticket log</h2><div class="tablewrap"><table class="mini"><thead><tr><th>Date</th><th>Channel</th><th>Ticket / case #</th><th>Outcome / next step</th><th></th></tr></thead><tbody>' +
-        t.map(function (r, i) { var p = "tickets." + i + "."; return "<tr><td><input type=\"date\" aria-label=\"Date\" data-s=\"access\" data-k=\"" + p + 'date" value="' + esc(r.date || "") + '"></td><td><input type="text" aria-label="Channel" data-s="access" data-k="' + p + 'channel" value="' + esc(r.channel || "") + '"></td><td><input type="text" aria-label="Case number" data-s="access" data-k="' + p + 'case" value="' + esc(r.case || "") + '"></td><td><input type="text" aria-label="Outcome" data-s="access" data-k="' + p + 'outcome" value="' + esc(r.outcome || "") + '"></td><td><button class="btn plain sm" data-act="delticket" data-i="' + i + '" aria-label="Remove row">' + ic("x", "ic s") + "</button></td></tr>"; }).join("") +
+        tk.map(function (r, i) { var p = "tickets." + i + "."; return '<tr><td><input type="date" aria-label="Date" data-s="access" data-k="' + p + 'date" value="' + esc(r.date || "") + '"></td><td><input type="text" aria-label="Channel" data-s="access" data-k="' + p + 'channel" value="' + esc(r.channel || "") + '"></td><td><input type="text" aria-label="Case number" data-s="access" data-k="' + p + 'case" value="' + esc(r.case || "") + '"></td><td><input type="text" aria-label="Outcome" data-s="access" data-k="' + p + 'outcome" value="' + esc(r.outcome || "") + '"></td><td><button class="btn plain sm" data-act="delticket" data-i="' + i + '" aria-label="Remove row">' + ic("x", "ic s") + "</button></td></tr>"; }).join("") +
         '</tbody></table></div><p><button class="btn ghost sm" data-act="addticket">' + ic("plus", "ic s") + "Add ticket</button></p></div>";
     },
     verify: function () {
       return savedBar() + '<div class="panel"><h2>Verification status</h2><div class="grid2">' + sel("verify", "status", "Status", VERIFY) + tx("verify", "ref", "Meta case or reference") + '<div class="field"><label for="f_vsub">Submitted on</label><input type="date" id="f_vsub" data-s="verify" data-k="submitted" value="' + esc((cur.data.verify || {}).submitted || "") + '"></div>' + tx("verify", "txt", "Domain DNS TXT record") + "</div>" + ta("verify", "notes", "Notes, including any rejection reason") + "</div>" +
-        '<div class="panel"><h2>Business details (must match exactly everywhere)</h2><div class="grid2">' + tx("verify", "details.name", "Legal business name") + tx("verify", "details.addr", "Address") + tx("verify", "details.phone", "Phone") + tx("verify", "details.site", "Website") + tx("verify", "details.mail", "Work email") + "</div></div>" +
-        '<div class="panel"><h2>Steps</h2>' + STEPS_VERIFY.map(function (s, i) { return cb("verify", "steps." + i, (i + 1) + ". " + s[0], s[1]); }).join("") + "</div>";
+        '<div class="panel"><h2>Guided steps</h2><p class="muted">Start a step to open it and see what to do and which documents are needed.</p>' + progress("verify") + TRACKS.verify.steps.map(function (s, i) { return stepCard("verify", i); }).join("") + "</div>" +
+        '<div class="panel"><h2>Business details (must match exactly everywhere)</h2><div class="grid2">' + tx("verify", "details.name", "Legal business name") + tx("verify", "details.addr", "Address") + tx("verify", "details.phone", "Phone") + tx("verify", "details.site", "Website") + tx("verify", "details.mail", "Work email") + "</div></div>";
+    },
+    documents: function () {
+      var total = 0, have = 0, html = "";
+      ["access", "verify"].forEach(function (tr) { TRACKS[tr].docs.forEach(function (d) { total++; if (dst(tr, d[0]) === "have") have++; }); });
+      html += savedBar() + '<div class="summary"><div class="panel"><span class="lbl">Documents received</span><b class="big">' + have + " of " + total + '</b></div></div>';
+      ["access", "verify"].forEach(function (tr) {
+        html += '<div class="panel"><h2>' + TRACKS[tr].name + "</h2>" + TRACKS[tr].docs.map(function (d) {
+          var si = -1; TRACKS[tr].steps.forEach(function (s, i) { if (s.docs && s.docs.indexOf(d[0]) >= 0) si = i; });
+          return docRow(tr, d[0]).replace('<div class="d">' + esc(d[2]) + "</div>", '<div class="d">' + esc(d[2]) + (si >= 0 ? " Needed for step " + (si + 1) + "." : "") + "</div>");
+        }).join("") + "</div>";
+      });
+      return html;
     },
     health: function () {
       var a = (cur.data.health || {}).answers || {};
@@ -181,7 +251,8 @@
   function flush(sec) {
     clearTimeout(saveT[sec]); if (!dirty[sec] || !cur) return Promise.resolve(); delete dirty[sec];
     setSaved("Saving…");
-    return api("PUT", "/api/clients/" + cur.client.id + "/data/" + sec, cur.data[sec] || {}).then(function () {
+    var logs = pendingLog[sec] || []; pendingLog[sec] = [];
+    return api("PUT", "/api/clients/" + cur.client.id + "/data/" + sec, Object.assign({}, cur.data[sec] || {}, { _log: logs })).then(function () {
       setSaved("All changes saved"); var c = document.getElementById("chips"); if (c) c.innerHTML = headChips();
     }).catch(function (e) { dirty[sec] = true; setSaved("Couldn’t save: " + e.message, true); });
   }
@@ -254,8 +325,15 @@
       var url = location.origin + "/guide"; var ok = function () { toast("Link copied"); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { toast(url); }); else toast(url);
     }
-    else if (act === "addticket") { var a = cur.data.access = cur.data.access || {}; a.tickets = a.tickets || []; a.tickets.push({ date: today() }); touch("access"); flush("access").then(function () { paintClient("access"); }); }
-    else if (act === "delticket") { cur.data.access.tickets.splice(Number(b.dataset.i), 1); touch("access"); flush("access").then(function () { paintClient("access"); }); }
+    else if (act === "togglestep") { var k = b.dataset.key, sb = b.closest(".stepcard").querySelector(".sb"); openSteps[k] = sb.hidden; sb.hidden = !sb.hidden; b.setAttribute("aria-expanded", String(!sb.hidden)); }
+    else if (act === "stepset") { setStep(b.dataset.track, Number(b.dataset.i), b.dataset.to); }
+    else if (act === "copyel") {
+      var text2 = $id(b.dataset.el).textContent, ok2 = function () { toast("Copied. Fill in the [brackets] before sending."); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text2).then(ok2, function () { toast("Couldn’t copy. Select the text and copy it."); }); else toast("Select the text and copy it.");
+    }
+    else if (act === "openstep") { openSteps[b.dataset.track + b.dataset.i] = true; location.hash = "#/clients/" + cur.client.id + "/" + b.dataset.track; }
+    else if (act === "addticket") { var a = cur.data.access = cur.data.access || {}; a.tickets = a.tickets || []; a.tickets.push({ date: today() }); touch("access"); flush("access").then(function () { paintClient("access", true); }); }
+    else if (act === "delticket") { cur.data.access.tickets.splice(Number(b.dataset.i), 1); touch("access"); flush("access").then(function () { paintClient("access", true); }); }
     else if (act === "addnote") {
       var tx2 = $id("nt").value; api("POST", "/api/clients/" + cur.client.id + "/notes", { text: tx2 }).then(function () { return api("GET", "/api/clients/" + cur.client.id); }).then(function (r) { cur = r; paintClient("activity"); toast("Note added"); }).catch(fail);
     }
@@ -278,6 +356,26 @@
       api("POST", "/api/me/password", { current: $id("pc").value, next: $id("pn").value }).then(function () { $id("pc").value = ""; $id("pn").value = ""; $id("pe").innerHTML = ""; toast("Password changed"); }).catch(function (x) { $id("pe").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
     }
   });
+
+  function autoStatus(tr, i, to) {
+    var d = cur.data[tr], st = d.status || (tr === "access" ? "none" : "not_started"), next = st;
+    if (tr === "access") {
+      if (to === "active" && st === "none") next = "investigating";
+      if (i === 2 && to === "active" && (st === "none" || st === "investigating")) next = "requested";
+      if (i === 5 && to === "active") next = "claim";
+      var all = TRACKS.access.steps.every(function (_, k) { var s = sst("access", k); return s === "done" || s === "skip"; }); if (all) next = "recovered";
+    } else {
+      if (to === "active" && st === "not_started") next = "gathering";
+      if (i === 2 && to === "done" && (st === "not_started" || st === "gathering")) next = "domain";
+      if (i === 3 && to === "done" && st !== "approved") next = "submitted";
+    }
+    if (next !== st) d.status = next;
+  }
+  function setStep(tr, i, to) {
+    var d = cur.data[tr] = cur.data[tr] || {}; d.steps = d.steps || {}; d.steps[i] = to; openSteps[tr + i] = to === "active";
+    pendingLog[tr] = (pendingLog[tr] || []).concat([TRACKS[tr].name + ", step " + (i + 1) + " “" + TRACKS[tr].steps[i].t + "”: " + { active: "started", done: "done", skip: "skipped", todo: "reopened" }[to]]);
+    autoStatus(tr, i, to); touch(tr); flush(tr).then(function () { paintClient(curTab, true); });
+  }
 
   /* ---------- router ---------- */
   function route() {

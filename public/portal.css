@@ -131,7 +131,7 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .q .why { color: var(--muted); font-size: 13px; } .q textarea { grid-column: 1 / -1; min-height: 40px; }
 .feed { display: grid; gap: 0; } .ev { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); }
 .ev:first-child { border-top: 0; } .ev .dot { width: 32px; height: 32px; display: grid; place-items: center; background: var(--tint); color: var(--accent); }
-.ev.status .dot { background: var(--warn-bg); color: var(--warn); } .ev .txt { white-space: pre-wrap; overflow-wrap: anywhere; } .ev .meta { color: var(--muted); font-size: 13px; }
+.ev.status .dot, .ev.step .dot { background: var(--warn-bg); color: var(--warn); } .ev .txt { white-space: pre-wrap; overflow-wrap: anywhere; } .ev .meta { color: var(--muted); font-size: 13px; }
 .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .summary .panel { margin: 0; } .summary .lbl { display: block; margin-bottom: 8px; }
 .copyrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .copyrow code { background: var(--row); border: 1px solid var(--border); padding: 7px 10px; overflow-wrap: anywhere; }
@@ -144,3 +144,22 @@ td .nm { font-weight: 600; color: var(--heading); } td .sub { color: var(--muted
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--charcoal); color: #fff; padding: 10px 18px; font-weight: 600; z-index: 60; } .toast[hidden] { display: none; }
 .noscript { padding: 24px; } .center { display: grid; place-items: center; min-height: 100%; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- guided steps ---------- */
+.stepcard { border: 1px solid var(--border); margin-bottom: 10px; background: var(--surface); border-left: 4px solid var(--border); }
+.stepcard.active { border-left-color: var(--warn); } .stepcard.done { border-left-color: var(--ok); background: var(--row); } .stepcard.skip { opacity: .75; }
+.stepcard .sh { display: flex; gap: 10px; padding-right: 12px; align-items: center; padding: 6px 12px 6px 0; flex-wrap: wrap; }
+.stepcard .sbtn { flex: 1 1 280px; display: flex; gap: 12px; align-items: center; text-align: left; font: inherit; background: none; border: 0; color: var(--text); padding: 10px 12px; cursor: pointer; min-height: 48px; min-width: 0; }
+.stepcard .num { width: 28px; height: 28px; display: grid; place-items: center; background: var(--tint); color: var(--accent); font-weight: 700; flex: none; font-variant-numeric: tabular-nums; }
+.stepcard.done .num { background: var(--ok-bg); color: var(--ok); } .stepcard .tt { font-weight: 600; font-size: 16px; }
+.stepcard.done .tt { color: var(--muted); } .stepcard .who { font-weight: 600; }
+.stepcard .sb { padding: 4px 20px 18px 54px; } .stepcard .sb h4 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.stepcard .sb p { max-width: 70ch; } .stepcard .sact { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.stepcard .sb[hidden] { display: none; }
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; } .path span { background: var(--tint); border: 1px solid var(--border); padding: 3px 10px; font-weight: 600; font-size: 14px; } .path svg { color: var(--muted); }
+.linkrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.msg { background: var(--row); border: 1px dashed var(--muted); padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70ch; margin-bottom: 10px; }
+.docnote { margin-top: 8px; max-width: 460px; min-height: 34px; padding: 5px 9px; font-size: 14px; }
+.progress { display: flex; gap: 14px; align-items: center; margin: 0 0 16px; color: var(--muted); font-size: 14px; } .pbar { flex: 1; max-width: 360px; height: 8px; background: var(--border); } .pbar i { display: block; height: 100%; background: var(--poseidon); width: 0; transition: width .25s; }
+.panel.next { border-left: 4px solid var(--accent); } .panel.next h2 { font-size: 20px; } .panel.next p { max-width: 70ch; } .big { font-size: 28px; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .stepcard .sb { padding: 4px 14px 16px 14px; } }

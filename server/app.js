@@ -152,11 +152,13 @@ export function createApp({ dbPath = ":memory:" } = {}) {
       if (m[3] && method === "PUT") {
         if (!SECTIONS.includes(m[3])) throw new HttpError(404, "Not found.");
         const b = await body(req), data = JSON.parse(c.data), before = data[m[3]] || {};
+        const logs = Array.isArray(b._log) ? b._log.slice(0, 5).map((x) => str(x, 240)).filter(Boolean) : []; delete b._log;
         if (m[3] === "access" && b.status !== undefined && !ACCESS.includes(b.status)) throw bad("Unknown access status.");
         if (m[3] === "verify" && b.status !== undefined && !VERIFY.includes(b.status)) throw bad("Unknown verification status.");
         data[m[3]] = b;
         const label = { access: ["Access status", {}], verify: ["Verification status", {}] }[m[3]];
         if (label && b.status !== undefined && b.status !== before.status) log(id, me.id, "status", `${label[0]}: ${(before.status || (m[3] === "access" ? "none" : "not_started")).replace("_", " ")} → ${b.status.replace("_", " ")}`);
+        logs.forEach((l) => log(id, me.id, "step", l));
         q("UPDATE clients SET data = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(data), now(), id);
         return json(200, { ok: true, updated_at: now() });
       }

@@ -83,6 +83,19 @@ test("client lifecycle: create, edit, sections, status log, notes, search, archi
   stop(server);
 });
 
+test("step changes are written to the history and not stored in the data", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const id = (await call(base, "POST", "/api/clients", { name: "Acme" }, c)).json.client.id;
+  await call(base, "PUT", `/api/clients/${id}/data/access`, { status: "investigating", steps: { 0: "active" }, _log: ["Access recovery, step 1: started", "x".repeat(500)] }, c);
+  const got = (await call(base, "GET", `/api/clients/${id}`, null, c)).json;
+  assert.equal(got.data.access._log, undefined);
+  assert.equal(got.data.access.steps[0], "active");
+  const steps = got.activity.filter((a) => a.kind === "step");
+  assert.equal(steps.length, 2); assert.ok(steps.every((a) => a.text.length <= 240));
+  stop(server);
+});
+
 test("static pages and security headers", async () => {
   const { server, base } = await boot();
   const r = await fetch(base + "/"); assert.equal(r.status, 200);
