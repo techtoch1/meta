@@ -43,7 +43,7 @@ A guided 10-step setup (verified business, display name, WhatsApp Business accou
 
 ## Exporting a client as a PDF
 
-**Export PDF** on a client's page opens a print-ready report: client details, each procedure with its status, steps, documents and uploaded file names, the ticket log, the health check, the display name pre-check, and the history. Press **Print / Save as PDF** and choose "Save as PDF" in the print window. The tickbox **Include internal notes and history** removes the internal notes, ticket log, configuration IDs and history, which gives a cleaner version to share. Uploaded file contents are never included, only their names. The report needs a signed-in team member.
+**Export PDF** on a client's page opens a print-ready report: client details, each procedure with its status, steps, documents and uploaded file names, the ticket log, the health check, the display name pre-check, and the history. Press **Print / Save as PDF** and choose "Save as PDF" in the print window. The **Layout** dropdown switches between the **Full report** and a **One-page summary** (also reachable from the **One-page summary** button on the client page): the status of every procedure with progress, the next step and who it is waiting on, the documents still needed, key details, health check items to look at, and the latest activity. The summary shrinks automatically to stay on one A4 page. The tickbox **Include internal notes and history** removes the internal notes, ticket log, configuration IDs and history, which gives a cleaner version to share. Uploaded file contents are never included, only their names. The report needs a signed-in team member.
 
 ## Client links
 

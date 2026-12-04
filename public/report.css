@@ -30,3 +30,15 @@ body.no-internal .internal { display: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* ---------- one-page summary ---------- */
+.sheet.one { font-size: 11.5px; padding: 12mm 13mm; } .sheet.one h1 { font-size: 21px; } .sheet.one h2 { font-size: 13px; margin: 11px 0 4px; }
+.sheet.one header.top { margin-bottom: 8px; padding-bottom: 7px; } .sheet.one .sub { margin: 0 0 3px; } .line { color: var(--muted); margin: 0 0 4px; font-size: 11.5px; }
+.sheet.one td, .sheet.one th { padding: 3px 7px; } .sheet.one p { margin: 0 0 5px; } .sheet.one .ul { margin: 2px 0; } .sheet.one .kv { grid-template-columns: 30mm 1fr; gap: 2px 8px; margin: 2px 0 4px; }
+table.grid td { vertical-align: middle; } .pbar { height: 6px; background: #dde5ea; margin-bottom: 2px; width: 100%; } .pbar i { display: block; height: 100%; background: var(--blue); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } .cols > div { min-width: 0; }
+@media print { .sheet.one { padding: 0; font-size: 10.5pt; } .cols { gap: 0 10px; } }
+@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+
+.sheet.one .small { line-height: 1.3; } .sheet.one td, .sheet.one th { padding: 2px 6px; } .sheet.one h2 { margin: 8px 0 3px; } .sheet.one .tag { font-size: 10.5px; padding: 0 6px; }
+@media print { .sheet.one { font-size: 10pt; } .sheet.one td, .sheet.one th { padding: 2px 6px; } }
