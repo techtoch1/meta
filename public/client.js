@@ -57,6 +57,16 @@
         { t: "Add a payment method", w: "client", why: "Conversations are billed to your WhatsApp account. Add your own card in Meta when Aligned asks. Never send card details to anyone, including us.", path: ["WhatsApp Manager", "Payment methods"], link: ["Open Business Settings", BS] },
         { t: "Prepare for your first messages", w: "both", why: "Customers must agree to receive messages. Upload how they agree, and your logo as a square image. Aligned creates the message templates and sends a test.", docs: ["wopt", "wlogo"] }
       ] },
+    wname: { icon: "chat", title: "Get your WhatsApp name approved", lead: "The name customers see on WhatsApp is reviewed by Meta. Pick it carefully, check it here, and add some evidence.",
+      docs: [["nproof", "Evidence of your display name", "A website, social page or registration that shows the name exactly as it will appear.", "globe"]],
+      steps: [
+        { t: "Check your business is verified in Meta", w: "both", why: "Name approval and messaging limits usually go more smoothly with a verified business. If yours isn’t, Aligned will take you through that too." },
+        { t: "Choose your WhatsApp display name", w: "client", why: "It should be your real business name, written the way it appears on your website. Type it below and we check it straight away.", inputs: [["wname.display", "Display name"], ["wname.legal", "Legal business name"], ["wname.site", "Website"], ["wname.number", "WhatsApp phone number (with country code)"]], nc: true },
+        { t: "Add evidence that the name matches your business", w: "client", why: "Meta compares the name with your business’s public presence. Upload a website page, social page or registration that shows the name exactly as it will appear.", docs: ["nproof"] },
+        { t: "We submit the name to Meta", w: "aligned", why: "Aligned submits it on your WhatsApp number. There is nothing to do here." },
+        { t: "Meta’s decision", w: "aligned", why: "Meta usually answers within a few days. The result shows here.", dn: true },
+        { t: "If the name is rejected", w: "both", why: "We use the reason Meta gives, adjust the name or the evidence together with you, and resubmit." }
+      ] },
     health: { icon: "shield", title: "Check that your accounts are safe", lead: "Six quick questions. If you’re not sure, choose “Not sure” and Aligned will help you check.",
       qs: [["Can at least two people in your company fully manage your Page?", "Add a second admin so one person leaving never locks you out."], ["Does your own company’s business account own your Page, Instagram and ad account?", "If an agency or old employee owns them, you could lose them."], ["Have people who left, and old agencies, been removed from your accounts?", "Remove anyone you don’t recognise or who no longer works with you."], ["Is two-step login turned on for everyone who manages your accounts?", "This stops most account thefts."], ["Has Meta verified your business?", "Verification unlocks higher limits and WhatsApp business tools."], ["Is the contact email on your business account a company email?", "Not a personal Gmail or a former employee’s mailbox."]] }
   };
@@ -93,8 +103,8 @@
     if (s.link) body += '<p><a class="btn ghost sm" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener noreferrer">' + esc(s.link[0]) + " " + ic("ext", "ic s") + "</a></p>";
     if (s.tpl) body += '<h4>Message to send (fill in the [brackets])</h4><div class="msg" id="tpl_' + key + '">' + esc(s.tpl(D.client.name)) + '</div><p><button class="btn ghost sm" data-act="copyel" data-el="tpl_' + key + '">Copy message</button></p>';
     if (s.inputs) body += '<div class="fieldgrid">' + s.inputs.map(function (x) { return '<div class="field"><label for="in_' + x[0] + '">' + esc(x[1]) + '</label><input type="text" id="in_' + x[0] + '" data-set="' + x[0] + '" value="' + esc(get(x[0]) || "") + '"></div>'; }).join("") + "</div>";
-    if (s.nc) body += '<div id="ncres" class="ncbox">' + window.NameCheck.html(window.NameCheck.run(get("whatsapp.display") || "", get("whatsapp.legal") || "", get("whatsapp.site") || "")) + "</div>";
-    if (s.dn) { var dn = (D.whatsapp && D.whatsapp.dnstatus) || "none"; body += '<p><span class="chip ' + ({ none: "none", review: "warn", approved: "ok", rejected: "bad" }[dn]) + '">' + ({ none: "Not submitted yet", review: "Meta is reviewing the name", approved: "Name approved", rejected: "Name needs changing" }[dn]) + "</span></p>"; }
+    if (s.nc) body += '<div id="ncres" class="ncbox">' + window.NameCheck.html(window.NameCheck.run(get(tr + ".display") || "", get(tr + ".legal") || "", get(tr + ".site") || "")) + "</div>";
+    if (s.dn) { var dn = (tr === "wname" ? (D.wname && D.wname.status) : (D.whatsapp && D.whatsapp.dnstatus)) || "none"; body += '<p><span class="chip ' + ({ none: "none", review: "warn", approved: "ok", rejected: "bad" }[dn]) + '">' + ({ none: "Not submitted yet", review: "Meta is reviewing the name", approved: "Name approved", rejected: "Name needs changing" }[dn]) + "</span></p>"; }
     if (s.who) body += '<div class="fieldgrid"><div class="field"><label for="in_who">Who set the Page up?</label><select id="in_who" data-set="access.who">' + [["", "Not sure"], ["former", "A former employee"], ["agency", "An agency or freelancer"], ["developer", "Our website developer"], ["family", "A family member or friend"]].map(function (o) { return '<option value="' + o[0] + '"' + ((get("access.who") || "") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></div><div class="field"><label for="in_contact">How can they be reached? (phone, WhatsApp or email)</label><input type="text" id="in_contact" data-set="access.contact" value="' + esc(get("access.contact") || "") + '"></div></div>';
     if (s.details) body += '<div class="fieldgrid">' + DET.map(function (x) { return '<div class="field"><label for="dt_' + x[0] + '">' + x[1] + '</label><input type="text" id="dt_' + x[0] + '" data-set="verify.details.' + x[0] + '" value="' + esc(get("verify.details." + x[0]) || "") + '"><small class="muted">' + x[2] + "</small></div>"; }).join("") + "</div>";
     if (s.docs) body += "<h4>Documents for this step</h4>" + s.docs.map(function (id) { return docCard(tr, C[tr].docs.filter(function (d) { return d[0] === id; })[0]); }).join("");
@@ -129,7 +139,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener("input", function (e) {
-    var t = e.target; if (t.dataset && t.dataset.set && t.type === "text") { queue(t.dataset.set, t.value); if (/^whatsapp\.(display|legal|site)$/.test(t.dataset.set)) { var el = document.getElementById("ncres"); if (el) el.innerHTML = window.NameCheck.html(window.NameCheck.run(get("whatsapp.display") || "", get("whatsapp.legal") || "", get("whatsapp.site") || "")); } }
+    var t = e.target; if (t.dataset && t.dataset.set && t.type === "text") { queue(t.dataset.set, t.value); var mm = t.dataset.set.match(/^(whatsapp|wname)\.(display|legal|site)$/); if (mm) { var el = document.getElementById("ncres"); if (el) el.innerHTML = window.NameCheck.html(window.NameCheck.run(get(mm[1] + ".display") || "", get(mm[1] + ".legal") || "", get(mm[1] + ".site") || "")); } }
   });
   document.addEventListener("change", function (e) {
     var t = e.target; if (!t.dataset || !t.dataset.set) return;
@@ -169,7 +179,7 @@
   /* ---------- start + live refresh ---------- */
   api("GET", "").then(function (r) {
     D = r; render();
-    var m = location.hash.match(/^#(access|verify|whatsapp|health)(?:-(\d+))?$/);
+    var m = location.hash.match(/^#(access|verify|whatsapp|wname|health)(?:-(\d+))?$/);
     if (m) { var el = document.getElementById(m[2] ? "step-" + m[1] + "-" + m[2] : m[1]); if (el) { if (m[2]) { open[m[1] + "-" + m[2]] = true; el.querySelector(".sb").hidden = false; el.querySelector(".sbtn").setAttribute("aria-expanded", "true"); el.classList.add("focus"); } el.scrollIntoView({ behavior: "smooth", block: "start" }); } }
   }).catch(function (e) { error(e.status === 410 ? "This link has expired." : "This link isn’t valid."); });
   setInterval(function () {

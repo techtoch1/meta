@@ -76,6 +76,16 @@
         { t: "Create message templates and send a test", who: "aligned", why: "Templates are needed to message customers first, and each customer must have agreed to receive messages. Send and receive a test message, then record the quality rating and messaging limit above.", docs: ["wopt", "wlogo"] }
       ] }
   };
+  TRACKS.wname = { name: "WhatsApp name verification", list: DNS,
+    docs: [["nproof", "Evidence of the display name", "A website, social page or registration that shows the name exactly as it will appear.", "globe"]],
+    steps: [
+      { t: "Check the business is verified in Meta", who: "both", why: "Display name approval and messaging limits usually go more smoothly with a verified business. If it isn’t verified yet, run the Verification procedure too.", path: ["Business settings", "Security Center"], link: ["Open Business Settings", BS] },
+      { t: "Choose the display name and run the check", who: "both", why: "Use the display name check above. It should be the business’s real name, written the way it appears on its website." },
+      { t: "Gather evidence that the name matches the business", who: "client", why: "Meta compares the name with the business’s public presence. Upload a website page, social page or registration that shows the name exactly as it will appear.", docs: ["nproof"] },
+      { t: "Submit the name for review in WhatsApp Manager", who: "aligned", why: "Submit it on the phone number in the client’s WhatsApp account.", path: ["WhatsApp Manager", "Phone numbers", "Display name"], link: ["Open Business Settings", BS] },
+      { t: "Record Meta’s decision", who: "aligned", why: "Meta replies in WhatsApp Manager and by email, usually within a few days. Set the display name status above." },
+      { t: "If it is rejected, fix it and resubmit", who: "both", why: "Use the reason Meta gives. Adjust the name or the evidence, run the check again, then resubmit." }
+    ] };
   var openSteps = {}, pendingLog = {}, curTab = "overview";
   function sst(tr, i) { var v = ((cur.data[tr] || {}).steps || {})[i]; if (v === true) return "done"; return v === "active" || v === "done" || v === "skip" ? v : "todo"; }
   function dst(tr, id) { var v = ((cur.data[tr] || {}).docs || {})[id]; return v === "have" || v === "requested" ? v : "need"; }
@@ -112,10 +122,10 @@
     var tot = n - skip, pct = tot ? Math.round(done / tot * 100) : 0;
     return '<div class="progress"><div class="pbar"><i data-w="' + pct + '"></i></div><span>' + done + " of " + tot + " steps done</span></div>";
   }
-  var PROC = [["access", "Access recovery"], ["verify", "Verification"], ["whatsapp", "WhatsApp API"], ["health", "Health check"]], editProcs = false;
+  var PROC = [["access", "Access recovery"], ["verify", "Verification"], ["whatsapp", "WhatsApp API"], ["wname", "WhatsApp name verification"], ["health", "Health check"]], editProcs = false;
   function procs() { return (cur && cur.client.procedures) || []; }
   function has(tr) { return procs().indexOf(tr) >= 0; }
-  var PDESC = { access: "Get the client back into a Page they can’t control.", verify: "Verify the business with Meta.", whatsapp: "Connect a WhatsApp number to the WhatsApp Business API, with a display name check.", health: "Check that the client’s accounts are safe." };
+  var PDESC = { access: "Get the client back into a Page they can’t control.", verify: "Verify the business with Meta.", whatsapp: "Connect a WhatsApp number to the WhatsApp Business API, with a display name check.", wname: "Check the WhatsApp display name and get it approved by Meta.", health: "Check that the client’s accounts are safe." };
   function procSelector(pre, sel) {
     sel = sel || [];
     return '<div class="procsel" role="group" aria-label="Procedures">' + PROC.map(function (o) { return '<label class="popt"><input type="checkbox" name="' + pre + '_p" value="' + o[0] + '"' + (sel.indexOf(o[0]) >= 0 ? " checked" : "") + '><span><b>' + o[1] + "</b><small>" + PDESC[o[0]] + "</small></span></label>"; }).join("") + '</div><p class="muted small">Tick everything this client needs. Most clients need just one.</p>';
@@ -128,12 +138,12 @@
     return '<div class="panel procbar"><span class="lbl">Procedure</span> ' + PROC.filter(function (x) { return has(x[0]); }).map(function (x) { return '<span class="chip info">' + x[1] + "</span>"; }).join(" ") + ' <button class="btn plain sm" data-act="editprocs">Change</button></div>';
   }
   function tabList() {
-    var t2 = [["overview", "Overview"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]);
-    if (has("access") || has("verify") || has("whatsapp")) t2.push(["documents", "Documents"]); if (has("health")) t2.push(["health", "Health check"]); t2.push(["activity", "Activity"]); return t2;
+    var t2 = [["overview", "Overview"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]); if (has("wname")) t2.push(["wname", "WhatsApp name"]);
+    if (has("access") || has("verify") || has("whatsapp") || has("wname")) t2.push(["documents", "Documents"]); if (has("health")) t2.push(["health", "Health check"]); t2.push(["activity", "Activity"]); return t2;
   }
   function nextAction() {
     var cand = null;
-    ["access", "verify", "whatsapp"].filter(has).forEach(function (tr) {
+    ["access", "verify", "whatsapp", "wname"].filter(has).forEach(function (tr) {
       if (cand) return; var started = TRACKS[tr].steps.some(function (_, i) { return sst(tr, i) !== "todo"; }); if (!started) return;
       var n = TRACKS[tr].steps.length, i, pick = -1; for (i = 0; i < n; i++) if (sst(tr, i) === "active") { pick = i; break; }
       if (pick < 0) for (i = 0; i < n; i++) if (sst(tr, i) === "todo") { pick = i; break; }
@@ -184,9 +194,9 @@
   function loadList() {
     api("GET", "/api/clients?archived=" + (listState.archived ? 1 : 0)).then(function (r) { listState.rows = r.clients; paintList(); }).catch(function (e) { var c = document.getElementById("cl"); if (c) c.innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
   }
-  var PN = { access: "Access recovery", verify: "Verification", whatsapp: "WhatsApp API", health: "Health check" };
+  var PN = { access: "Access recovery", verify: "Verification", whatsapp: "WhatsApp API", wname: "WhatsApp name", health: "Health check" };
   function procNames(c) { return c.procedures ? c.procedures.filter(function (x) { return x !== "health"; }).map(function (x) { return PN[x]; }).join(" + ") || "Health check" : '<span class="chip warn">Not chosen</span>'; }
-  function statusChips(c) { if (!c.procedures) return '<span class="muted">—</span>'; var o = []; if (c.procedures.indexOf("access") >= 0) o.push(chip(ACCESS, c.access_status)); if (c.procedures.indexOf("verify") >= 0) o.push(chip(VERIFY, c.verify_status)); if (c.procedures.indexOf("whatsapp") >= 0) o.push(chip(WA, c.whatsapp_status)); return o.length ? '<div class="chips">' + o.join("") + "</div>" : '<span class="muted">—</span>'; }
+  function statusChips(c) { if (!c.procedures) return '<span class="muted">—</span>'; var o = []; if (c.procedures.indexOf("access") >= 0) o.push(chip(ACCESS, c.access_status)); if (c.procedures.indexOf("verify") >= 0) o.push(chip(VERIFY, c.verify_status)); if (c.procedures.indexOf("whatsapp") >= 0) o.push(chip(WA, c.whatsapp_status)); if (c.procedures.indexOf("wname") >= 0) o.push(chip(DNS, c.wname_status)); return o.length ? '<div class="chips">' + o.join("") + "</div>" : '<span class="muted">—</span>'; }
   function paintList() {
     var el = document.getElementById("cl"); if (!el) return;
     var rows = listState.rows, t = today(), q = listState.q.toLowerCase();
@@ -198,7 +208,7 @@
     var over = rows.filter(function (c) { return c.review_date && c.review_date < t; }).length;
     var html = "";
     if (!listState.archived) html += '<div class="stats"><div class="stat info"><b>' + rows.length + "</b><span>Active clients</span></div><div class=\"stat " + (needs ? "bad" : "") + '"><b>' + needs + "</b><span>Need access help</span></div><div class=\"stat " + (prog ? "warn" : "") + '"><b>' + prog + "</b><span>Verification in progress</span></div><div class=\"stat ok\"><b>" + ver + "</b><span>Verified</span></div><div class=\"stat " + (upd ? "warn" : "") + '"><b>' + upd + "</b><span>Client updates to review</span></div><div class=\"stat " + (over ? "warn" : "") + '"><b>' + over + "</b><span>Reviews overdue</span></div></div>";
-    html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><select id="pf" class="pfilter" aria-label="Filter by procedure"><option value="">All procedures</option><option value="access"' + (listState.proc === "access" ? " selected" : "") + '>Access recovery</option><option value="verify"' + (listState.proc === "verify" ? " selected" : "") + '>Verification</option><option value="whatsapp"' + (listState.proc === "whatsapp" ? " selected" : "") + '>WhatsApp API</option></select><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
+    html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><select id="pf" class="pfilter" aria-label="Filter by procedure"><option value="">All procedures</option><option value="access"' + (listState.proc === "access" ? " selected" : "") + '>Access recovery</option><option value="verify"' + (listState.proc === "verify" ? " selected" : "") + '>Verification</option><option value="whatsapp"' + (listState.proc === "whatsapp" ? " selected" : "") + '>WhatsApp API</option><option value="wname"' + (listState.proc === "wname" ? " selected" : "") + '>WhatsApp name</option></select><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
     if (!rows.length) html += '<div class="panel empty"><h2>' + (listState.archived ? "No archived clients" : "No clients yet") + "</h2><p>" + (listState.archived ? "Archived clients appear here." : "Add your first client to start tracking their access and verification.") + "</p>" + (listState.archived ? "" : '<button class="btn" data-act="newclient">' + ic("plus") + "New client</button>") + "</div>";
     else if (!shown.length) html += '<div class="panel empty"><h2>No match</h2><p>Nothing matches “' + esc(listState.q) + "”.</p></div>";
     else html += '<div class="tablewrap"><table><thead><tr><th>Client</th><th>Procedure</th><th>Status</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + shown.map(function (c) {
@@ -219,7 +229,7 @@
     root.innerHTML = shell("clients", '<p class="muted">Loading…</p>');
     api("GET", "/api/clients/" + id).then(function (r) { cur = r; paintClient(tab); }).catch(function (e) { root.innerHTML = shell("clients", '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="err">' + esc(e.message) + "</div>"); });
   }
-  function headChips() { var o = []; if (has("access")) o.push(chip(ACCESS, (cur.data.access || {}).status || "none")); if (has("verify")) o.push(chip(VERIFY, (cur.data.verify || {}).status || "not_started")); if (has("whatsapp")) o.push(chip(WA, (cur.data.whatsapp || {}).status || "not_started")); return o.length ? o.join(" ") : '<span class="chip warn">Procedure not chosen</span>'; }
+  function headChips() { var o = []; if (has("access")) o.push(chip(ACCESS, (cur.data.access || {}).status || "none")); if (has("verify")) o.push(chip(VERIFY, (cur.data.verify || {}).status || "not_started")); if (has("whatsapp")) o.push(chip(WA, (cur.data.whatsapp || {}).status || "not_started")); if (has("wname")) o.push(chip(DNS, (cur.data.wname || {}).status || "none")); return o.length ? o.join(" ") : '<span class="chip warn">Procedure not chosen</span>'; }
   function paintClient(tab, keep) {
     var c = cur.client, tl = tabList(); if (!tl.some(function (x) { return x[0] === tab; })) tab = "overview"; curTab = tab; var sy = window.scrollY;
     var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions" id="chips">' + headChips() + "</div></div>" +
@@ -257,7 +267,7 @@
       var na = nextAction(), nxt = na ? '<div class="panel next"><span class="lbl">Next action</span><h2>' + esc(TRACKS[na.tr].name) + ", step " + (na.i + 1) + ": " + esc(TRACKS[na.tr].steps[na.i].t) + '</h2><p class="muted">' + esc(TRACKS[na.tr].steps[na.i].why) + '</p><button class="btn" data-act="openstep" data-track="' + na.tr + '" data-i="' + na.i + '">' + (na.active ? "Continue this step" : "Start this step") + "</button></div>"
         : '<div class="panel next"><span class="lbl">Next action</span><h2>Nothing started yet</h2><p class="muted">Open the procedure and start the first step.</p><div class="toolbar">' + PROC.filter(function (x) { return has(x[0]); }).map(function (x, i) { return '<a class="btn' + (i ? " ghost" : "") + '" href="#/clients/' + c.id + "/" + x[0] + '">' + (x[0] === "health" ? "Run the health check" : "Start " + x[1].toLowerCase()) + "</a>"; }).join("") + "</div></div>";
       var summary = '<div class="summary">' + (has("access") ? '<div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + "</div>" : "") + (has("verify") ? '<div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + "</div>" : "") +
-        (has("whatsapp") ? '<div class="panel"><span class="lbl">WhatsApp API</span>' + chip(WA, (d.whatsapp || {}).status || "not_started") + ' ' + chip(DNS, (d.whatsapp || {}).dnstatus || "none") + "</div>" : "") + (has("health") ? '<div class="panel"><span class="lbl">Health check</span>' + (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div>" : "") + "</div>";
+        (has("whatsapp") ? '<div class="panel"><span class="lbl">WhatsApp API</span>' + chip(WA, (d.whatsapp || {}).status || "not_started") + ' ' + chip(DNS, (d.whatsapp || {}).dnstatus || "none") + "</div>" : "") + (has("wname") ? '<div class="panel"><span class="lbl">WhatsApp name</span>' + chip(DNS, (d.wname || {}).status || "none") + "</div>" : "") + (has("health") ? '<div class="panel"><span class="lbl">Health check</span>' + (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div>" : "") + "</div>";
       var details = '<div class="panel"><h2>Client details</h2><div class="grid2">' + f("name", "Business name") + f("country", "Country") + f("contact_name", "Contact person") + f("contact_role", "Their role") + f("phone", "Phone") + f("email", "Email", "email") + f("review_date", "Next review date", "date") + "</div>" +
         '<div class="field"><label for="o_notes">Notes</label><textarea id="o_notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn" data-act="savedetails">Save details</button><button class="btn danger" data-act="archive">' + (c.archived ? "Restore client" : "Archive client") + "</button></div></div>";
       var guide = '<div class="panel"><h2>Send the client the guide</h2><p class="muted">A plain-language walkthrough clients can follow themselves, with direct links into Meta.</p><div class="copyrow"><code>' + esc(location.origin + "/guide") + '</code><button class="btn ghost sm" data-act="copyguide">Copy link</button><a class="btn plain sm" href="/guide" target="_blank" rel="noopener">Open ' + ic("ext", "ic s") + "</a></div></div>";
@@ -276,6 +286,15 @@
         '<div class="panel"><h2>Guided steps</h2><p class="muted">Start a step to open it and see what to do and which documents are needed.</p>' + progress("verify") + TRACKS.verify.steps.map(function (s, i) { return stepCard("verify", i); }).join("") + "</div>" +
         '<div class="panel"><h2>Business details (must match exactly everywhere)</h2><div class="grid2">' + tx("verify", "details.name", "Legal business name") + tx("verify", "details.addr", "Address") + tx("verify", "details.phone", "Phone") + tx("verify", "details.site", "Website") + tx("verify", "details.mail", "Work email") + "</div></div>";
     },
+    wname: function () {
+      var w = cur.data.wname || {}, vd = (cur.data.verify || {}).details || {};
+      function fld(k, label, fb, ph) { return '<div class="field"><label for="f_n' + k + '">' + label + '</label><input type="text" id="f_n' + k + '" data-s="wname" data-k="' + k + '" value="' + esc(w[k] != null && w[k] !== "" ? w[k] : fb || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></div>"; }
+      var r = window.NameCheck.run(w.display || "", w.legal || vd.name || "", w.site || vd.site || "");
+      return banner("chat", "Get the WhatsApp display name approved", "Check the name before it goes to Meta, then track Meta’s decision. A rejected name delays the whole WhatsApp setup.") + savedBar() +
+        '<div class="panel"><h2>Display name</h2><div class="grid2">' + sel("wname", "status", "Display name status in Meta", DNS) + '<div class="field"><label for="f_nsub">Submitted on</label><input type="date" id="f_nsub" data-s="wname" data-k="submitted" value="' + esc(w.submitted || "") + '"></div></div>' + ta("wname", "notes", "Notes, including any rejection reason") + "</div>" +
+        '<div class="panel"><h2>Display name check</h2><p class="muted">Type the name the client wants to show on WhatsApp. The check runs as you type.</p><div class="grid2">' + fld("display", "Display name") + fld("legal", "Legal business name", vd.name) + fld("site", "Website", vd.site, "https://") + fld("number", "WhatsApp phone number", "", "+961 …") + '</div><div id="ncres">' + window.NameCheck.html(r) + "</div></div>" +
+        '<div class="panel"><h2>Guided steps</h2><p class="muted">Start a step to open it and see what to do and which documents are needed.</p>' + progress("wname") + TRACKS.wname.steps.map(function (s, i) { return stepCard("wname", i); }).join("") + "</div>";
+    },
     whatsapp: function () {
       var w = cur.data.whatsapp || {}, vd = (cur.data.verify || {}).details || {};
       function fld(k, label, fb, ph) { return '<div class="field"><label for="f_w' + k + '">' + label + '</label><input type="text" id="f_w' + k + '" data-s="whatsapp" data-k="' + k + '" value="' + esc(w[k] != null && w[k] !== "" ? w[k] : fb || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></div>"; }
@@ -289,9 +308,9 @@
     },
     documents: function () {
       var total = 0, have = 0, html = "";
-      ["access", "verify", "whatsapp"].filter(has).forEach(function (tr) { TRACKS[tr].docs.forEach(function (d) { total++; if (dst(tr, d[0]) === "have") have++; }); });
+      ["access", "verify", "whatsapp", "wname"].filter(has).forEach(function (tr) { TRACKS[tr].docs.forEach(function (d) { total++; if (dst(tr, d[0]) === "have") have++; }); });
       html += savedBar() + '<div class="summary"><div class="panel"><span class="lbl">Documents received</span><b class="big">' + have + " of " + total + '</b></div></div>';
-      ["access", "verify", "whatsapp"].filter(has).forEach(function (tr) {
+      ["access", "verify", "whatsapp", "wname"].filter(has).forEach(function (tr) {
         html += '<div class="panel"><h2>' + TRACKS[tr].name + "</h2>" + TRACKS[tr].docs.map(function (d) {
           var si = -1; TRACKS[tr].steps.forEach(function (s, i) { if (s.docs && s.docs.indexOf(d[0]) >= 0) si = i; });
           return docRow(tr, d[0]).replace('<div class="d">' + esc(d[2]) + "</div>", '<div class="d">' + esc(d[2]) + (si >= 0 ? " Needed for step " + (si + 1) + "." : "") + "</div>");
@@ -357,7 +376,7 @@
     var t = e.target;
     if (t.id === "sq") { listState.q = t.value; paintList(); return; }
     if (t.id === "pf") { listState.proc = t.value; paintList(); return; }
-    if (t.dataset && t.dataset.s && t.type !== "checkbox" && t.type !== "radio") { var d = cur.data; d[t.dataset.s] = d[t.dataset.s] || {}; setPath(d[t.dataset.s], t.dataset.k, t.value); touch(t.dataset.s); if (t.dataset.s === "whatsapp" && /^(display|legal|site)$/.test(t.dataset.k)) ncUpdate(); }
+    if (t.dataset && t.dataset.s && t.type !== "checkbox" && t.type !== "radio") { var d = cur.data; d[t.dataset.s] = d[t.dataset.s] || {}; setPath(d[t.dataset.s], t.dataset.k, t.value); touch(t.dataset.s); if ((t.dataset.s === "whatsapp" || t.dataset.s === "wname") && /^(display|legal|site)$/.test(t.dataset.k)) ncUpdate(t.dataset.s); }
   });
   document.addEventListener("change", function (e) {
     var t = e.target; if (!t.dataset || !t.dataset.s) return;
@@ -482,8 +501,8 @@
     inp.click();
   }
 
-  function ncUpdate() {
-    var el = document.getElementById("ncres"); if (!el) return; var w = cur.data.whatsapp || {}, vd = (cur.data.verify || {}).details || {};
+  function ncUpdate(sec) {
+    var el = document.getElementById("ncres"); if (!el) return; var w = cur.data[sec || "whatsapp"] || {}, vd = (cur.data.verify || {}).details || {};
     el.innerHTML = window.NameCheck.html(window.NameCheck.run(w.display || "", w.legal || vd.name || "", w.site || vd.site || ""));
   }
   function copyText(text) {
@@ -501,12 +520,14 @@
   }, 12000);
 
   function autoStatus(tr, i, to) {
-    var d = cur.data[tr], st = d.status || (tr === "access" ? "none" : "not_started"), next = st;
+    var d = cur.data[tr], st = d.status || (tr === "access" || tr === "wname" ? "none" : "not_started"), next = st;
     if (tr === "access") {
       if (to === "active" && st === "none") next = "investigating";
       if (i === 2 && to === "active" && (st === "none" || st === "investigating")) next = "requested";
       if (i === 5 && to === "active") next = "claim";
       var all = TRACKS.access.steps.every(function (_, k) { var s = sst("access", k); return s === "done" || s === "skip"; }); if (all) next = "recovered";
+    } else if (tr === "wname") {
+      if (i === 3 && to === "done" && st === "none") next = "review";
     } else if (tr === "whatsapp") {
       if (to === "active" && st === "not_started") next = "preparing";
       if (i === 3 && to === "done" && (st === "not_started" || st === "preparing")) next = "number";

@@ -31,7 +31,11 @@ Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wa
 
 ## Choosing the procedures
 
-Every client is created with one or more procedures, each a card you can tick independently: **Access recovery**, **Verification**, **WhatsApp API** and **Health check**. Most clients need just one. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedures and can be filtered by procedure. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept.
+Every client is created with one or more procedures, each a card you can tick independently: **Access recovery**, **Verification**, **WhatsApp API**, **WhatsApp name verification** and **Health check**. Most clients need just one. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedures and can be filtered by procedure. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept.
+
+## WhatsApp name verification procedure
+
+A standalone procedure for clients who only need the WhatsApp display name approved: the live display name check, a status for Meta's decision (not submitted, in review, approved, rejected), evidence upload, and six guided steps. It is also on the client link. The full **WhatsApp API** procedure includes the same name check as one of its steps.
 
 ## WhatsApp API procedure
 

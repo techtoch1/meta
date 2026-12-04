@@ -235,3 +235,19 @@ test("whatsapp procedure: status enums, client fields, uploads and tracks", asyn
   const row = (await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id);
   assert.equal(row.whatsapp_status, "review"); assert.equal(row.wa_name_status, "review");
 });
+
+test("whatsapp name verification procedure is separate and limited", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const id = (await call(base, "POST", "/api/clients", { name: "Name Co", procedures: ["wname"] }, c)).json.client.id;
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/wname`, { status: "maybe" }, c)).status, 400);
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/wname`, { status: "review" }, c)).status, 200);
+  const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["wname", "whatsapp"] }, c)).json.share;
+  assert.deepEqual(sh.tracks, ["wname"]);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "wname.display": "Name Company", "client.steps.wname.2": true } })).status, 200);
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "wname.status": "approved" } })).status, 400);
+  const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(40, 4)]);
+  assert.equal((await pub(base, sh.token, "POST", "/files?doc=wname:nproof&name=proof.pdf", null, pdf)).status, 201);
+  const v = (await pub(base, sh.token, "GET", "")).json; assert.equal(v.wname.display, "Name Company"); assert.equal(v.wname.status, "review"); assert.equal(v.wname.docs.nproof, "have");
+  assert.equal((await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id).wname_status, "review");
+});
