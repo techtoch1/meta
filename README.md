@@ -29,9 +29,13 @@ Server (one time): `deploy/setup.sh`, then `PORT=<free port>` in `/etc/aligned-c
 
 Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wal` and `-shm` files while running) and the `uploads/` folder with client documents. Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
 
+## WhatsApp number
+
+Every client has a **WhatsApp number**: on the New client form, in the client's details, in the client list (under the name, and searchable), in the import (fifth column) and in the PDF. The WhatsApp API and WhatsApp name tabs, and the client's own page, start from it, and a number typed there takes priority.
+
 ## Importing clients
 
-**Import clients** on the client list creates many clients at once. Paste one per line, or copy rows from a spreadsheet, in this order: `Business name | Contact | Procedure | Notes` (contact, procedure and notes are optional; procedures are access, verification, whatsapp, name and health, separated by commas). A live preview shows what will be created, and lines whose business name already exists are skipped. The dialog can also apply one contact (person, role, phone, email, country) to every imported client, for example when several businesses share the same representative. All imported clients get the chosen owner and a review date six months ahead.
+**Import clients** on the client list creates many clients at once. Paste one per line, or copy rows from a spreadsheet, in this order: `Business name | Contact | Procedure | Notes | WhatsApp number` (everything after the name is optional; procedures are access, verification, whatsapp, name and health, separated by commas). A live preview shows what will be created, and lines whose business name already exists are skipped. The dialog can also apply one contact (person, role, phone, email, country) to every imported client, for example when several businesses share the same representative. All imported clients get the chosen owner and a review date six months ahead.
 
 ## Assigning clients to team members
 

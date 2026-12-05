@@ -87,7 +87,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     const data = JSON.parse(c.data || "{}");
     const answers = (data.health && data.health.answers) || {};
     return {
-      id: c.id, procedures: parseProcs(c), assigned_to: c.assigned_to || null, assigned_name: assignee(c).name, assigned_active: assignee(c).active, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, email: c.email, country: c.country,
+      id: c.id, procedures: parseProcs(c), assigned_to: c.assigned_to || null, assigned_name: assignee(c).name, assigned_active: assignee(c).active, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, whatsapp_number: c.whatsapp_number || "", email: c.email, country: c.country,
       review_date: c.review_date, notes: c.notes, archived: !!c.archived, created_at: c.created_at, updated_at: c.updated_at,
       access_status: (data.access && data.access.status) || "none", whatsapp_status: (data.whatsapp && data.whatsapp.status) || "not_started", wa_name_status: (data.whatsapp && data.whatsapp.dnstatus) || "none", wname_status: (data.wname && data.wname.status) || "none", hader_status: (data.hader && data.hader.status) || "not_started", verify_status: (data.verify && data.verify.status) || "not_started",
       client_update: !!(data.client && data.client.submitted && (!data.client.acked || data.client.acked < data.client.submitted)), share_active: !!(c.share_token && (!c.share_expires || c.share_expires > now())),
@@ -160,8 +160,8 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
         access: { steps: a.steps || {}, who: a.who || "", contact: a.contact || "", page: a.page || "", docs: a.docs || {} },
         verify: { steps: v.steps || {}, details: v.details || {}, docs: v.docs || {} },
         hader: { steps: hd.steps || {}, portfolio: hd.portfolio || "", wa: hd.wa || "", status: hd.status || "not_started" },
-        wname: { steps: wn.steps || {}, docs: wn.docs || {}, display: wn.display || "", legal: wn.legal || "", site: wn.site || "", number: wn.number || "", status: wn.status || "none" },
-        whatsapp: { steps: w.steps || {}, docs: w.docs || {}, display: w.display || "", legal: w.legal || "", site: w.site || "", number: w.number || "", dnstatus: w.dnstatus || "none" }, health: { answers: h.answers || {}, notes: h.notes || {} },
+        wname: { steps: wn.steps || {}, docs: wn.docs || {}, display: wn.display || "", legal: wn.legal || "", site: wn.site || "", number: wn.number || c.whatsapp_number || "", status: wn.status || "none" },
+        whatsapp: { steps: w.steps || {}, docs: w.docs || {}, display: w.display || "", legal: w.legal || "", site: w.site || "", number: w.number || c.whatsapp_number || "", dnstatus: w.dnstatus || "none" }, health: { answers: h.answers || {}, notes: h.notes || {} },
         input: { steps: cl.steps || {}, submitted: cl.submitted || null }, files: files() });
     }
     if (m[2] === "save" && method === "POST") {
@@ -283,15 +283,15 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     if (p === "/api/clients" && method === "GET") {
       const term = (url.searchParams.get("q") || "").toLowerCase(), arch = url.searchParams.get("archived") === "1" ? 1 : 0;
       let rows = q("SELECT * FROM clients WHERE archived = ? ORDER BY updated_at DESC").all(arch).map(clientRow);
-      if (term) rows = rows.filter((c) => (c.name + " " + c.contact_name + " " + c.email + " " + c.phone).toLowerCase().includes(term));
+      if (term) rows = rows.filter((c) => (c.name + " " + c.contact_name + " " + c.email + " " + c.phone + " " + (c.whatsapp_number || "")).toLowerCase().includes(term));
       return json(200, { clients: rows });
     }
     if (p === "/api/clients" && method === "POST") {
       const b = await body(req), name = str(b.name, 200); if (!name) throw bad("Enter the client’s business name.");
       const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose what this client needs: access recovery, verification, both, or a health check.");
       const owner = pickAssignee(b.assigned_to, me);
-      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures,assigned_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs), owner);
+      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures,assigned_to,whatsapp_number) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs), owner, str(b.whatsapp_number, 100));
       log(r.lastInsertRowid, me.id, "event", "Client created for: " + procs.map((x) => TRACK_NAME[x]).join(", ") + (owner ? ". Assigned to " + q("SELECT name FROM users WHERE id = ?").get(owner).name : ""));
       return json(201, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(r.lastInsertRowid)) });
     }
@@ -327,8 +327,8 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     if (!m[2] && method === "PATCH") {
         const b = await body(req), f = (k, max) => (b[k] !== undefined ? str(b[k], max) : c[k]);
         const name = f("name", 200); if (!name) throw bad("The business name can’t be empty.");
-        q("UPDATE clients SET name=?,contact_name=?,contact_role=?,phone=?,email=?,country=?,review_date=?,notes=?,archived=?,updated_at=? WHERE id=?")
-          .run(name, f("contact_name", 200), f("contact_role", 200), f("phone", 100), f("email", 200), f("country", 100), f("review_date", 10), f("notes", 5000), b.archived === undefined ? c.archived : b.archived ? 1 : 0, now(), id);
+        q("UPDATE clients SET name=?,contact_name=?,contact_role=?,phone=?,email=?,country=?,review_date=?,notes=?,archived=?,updated_at=?,whatsapp_number=? WHERE id=?")
+          .run(name, f("contact_name", 200), f("contact_role", 200), f("phone", 100), f("email", 200), f("country", 100), f("review_date", 10), f("notes", 5000), b.archived === undefined ? c.archived : b.archived ? 1 : 0, now(), f("whatsapp_number", 100), id);
         if (b.assigned_to !== undefined) {
           const owner = pickAssignee(b.assigned_to, me);
           if (owner !== (c.assigned_to || null)) { q("UPDATE clients SET assigned_to = ? WHERE id = ?").run(owner, id); log(id, me.id, "event", owner ? "Assigned to " + q("SELECT name FROM users WHERE id = ?").get(owner).name : "Unassigned"); }

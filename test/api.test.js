@@ -317,3 +317,16 @@ test("hader onboarding prerequisites: own procedure, limited client fields", asy
   assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hader`, { status: "connected", tenant: "hader-co" }, c)).status, 200);
   assert.equal((await call(base, "GET", "/api/clients", null, c)).json.clients.find((x) => x.id === id).hader_status, "connected");
 });
+
+test("clients have a WhatsApp number that feeds the WhatsApp pages", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const made = (await call(base, "POST", "/api/clients", { name: "Num Co", procedures: ["whatsapp", "wname"], whatsapp_number: "+961 70 199 559" }, c)).json.client;
+  assert.equal(made.whatsapp_number, "+961 70 199 559");
+  const upd = (await call(base, "PATCH", `/api/clients/${made.id}`, { whatsapp_number: "+961 81 277 765" }, c)).json.client; assert.equal(upd.whatsapp_number, "+961 81 277 765");
+  assert.equal((await call(base, "PATCH", `/api/clients/${made.id}`, { name: "Num Co 2" }, c)).json.client.whatsapp_number, "+961 81 277 765"); // untouched by other edits
+  const sh = (await call(base, "POST", `/api/clients/${made.id}/share`, {}, c)).json.share;
+  const v = (await pub(base, sh.token, "GET", "")).json; assert.equal(v.whatsapp.number, "+961 81 277 765"); assert.equal(v.wname.number, "+961 81 277 765");
+  await call(base, "PUT", `/api/clients/${made.id}/data/wname`, { number: "+961 3 000 000" }, c);
+  assert.equal((await pub(base, sh.token, "GET", "")).json.wname.number, "+961 3 000 000"); // a number typed on the page wins
+});
