@@ -152,9 +152,10 @@
     return '<div class="panel procbar"><span class="lbl">Procedure</span> ' + PROC.filter(function (x) { return has(x[0]); }).map(function (x) { return '<span class="chip info">' + x[1] + "</span>"; }).join(" ") + ' <button class="btn plain sm" data-act="editprocs">Change</button></div>';
   }
   function tabList() {
-    var t2 = [["overview", "Overview"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]); if (has("wname")) t2.push(["wname", "WhatsApp name"]); if (has("hader")) t2.push(["hader", "Hader prerequisites"]);
+    var t2 = [["overview", "Overview"], ["profile", "Profile"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]); if (has("wname")) t2.push(["wname", "WhatsApp name"]); if (has("hader")) t2.push(["hader", "Hader prerequisites"]);
     if (has("access") || has("verify") || has("whatsapp") || has("wname")) t2.push(["documents", "Documents"]); if (has("health")) t2.push(["health", "Health check"]); t2.push(["activity", "Activity"]); return t2;
   }
+  function kvList(rows) { var r = rows.filter(function (x) { return x[1]; }); return r.length ? '<dl class="kvl">' + r.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl>" : '<p class="muted">Nothing entered yet.</p>'; }
   function nextAction() {
     var cand = null;
     ["access", "verify", "whatsapp", "wname", "hader"].filter(has).forEach(function (tr) {
@@ -263,10 +264,10 @@
     html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><select id="af" class="pfilter" aria-label="Filter by assignee"><option value="">Everyone</option><option value="me"' + (listState.who === "me" ? " selected" : "") + '>Assigned to me</option><option value="none"' + (listState.who === "none" ? " selected" : "") + '>Unassigned</option>' + team.map(function (u) { return '<option value="' + u.id + '"' + (listState.who === String(u.id) ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + '</select><select id="pf" class="pfilter" aria-label="Filter by procedure"><option value="">All procedures</option><option value="access"' + (listState.proc === "access" ? " selected" : "") + '>Access recovery</option><option value="verify"' + (listState.proc === "verify" ? " selected" : "") + '>Verification</option><option value="whatsapp"' + (listState.proc === "whatsapp" ? " selected" : "") + '>WhatsApp API</option><option value="wname"' + (listState.proc === "wname" ? " selected" : "") + '>WhatsApp name</option><option value="hader"' + (listState.proc === "hader" ? " selected" : "") + '>Hader prerequisites</option></select><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
     if (!rows.length) html += '<div class="panel empty"><h2>' + (listState.archived ? "No archived clients" : "No clients yet") + "</h2><p>" + (listState.archived ? "Archived clients appear here." : "Add your first client to start tracking their access and verification.") + "</p>" + (listState.archived ? "" : '<button class="btn" data-act="newclient">' + ic("plus") + "New client</button>") + "</div>";
     else if (!shown.length) html += '<div class="panel empty"><h2>No match</h2><p>Nothing matches “' + esc(listState.q) + "”.</p></div>";
-    else html += bulkBar(shown) + '<div class="tablewrap"><table><thead><tr><th class="sel"><input type="checkbox" id="selall" aria-label="Select all shown clients"></th><th>Client</th><th>Procedure</th><th>Status</th><th>Assigned to</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + shown.map(function (c) {
+    else html += bulkBar(shown) + '<div class="tablewrap"><table class="clients"><thead><tr><th class="sel"><input type="checkbox" id="selall" aria-label="Select all shown clients"></th><th>Client</th><th>WhatsApp</th><th>Procedure</th><th>Status</th><th>Assigned to</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + shown.map(function (c) {
       var h = c.health_answered ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " issue" + (c.health_issues > 1 ? "s" : "") + "</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>';
       var r = c.review_date ? '<span class="' + (c.review_date < t ? "chip bad" : "") + '">' + esc(fmtDate(c.review_date)) + "</span>" : '<span class="muted">Not set</span>';
-      return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td class="sel"><input type="checkbox" class="rowsel" data-id="' + c.id + '"' + (selected[c.id] ? " checked" : "") + ' aria-label="Select ' + esc(c.name) + '"></td><td><div class="nm">' + esc(c.name) + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="sub">' + esc([c.contact_name || c.email, c.whatsapp_number].filter(Boolean).join(" · ")) + "</div></td><td>" + procNames(c) + "</td><td>" + statusChips(c) + "</td><td>" + assignedCell(c) + "</td><td>" + (c.procedures && c.procedures.indexOf("health") >= 0 ? h : '<span class="muted">—</span>') + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
+      return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td class="sel"><input type="checkbox" class="rowsel" data-id="' + c.id + '"' + (selected[c.id] ? " checked" : "") + ' aria-label="Select ' + esc(c.contact_name || c.name) + ' (' + esc(c.name) + ')"></td><td><div class="nm">' + (c.contact_name ? esc(c.contact_name) : '<span class="muted nocontact">No contact person yet</span>') + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="sub">' + esc(c.name) + '</div></td><td class="num">' + (c.whatsapp_number ? esc(c.whatsapp_number) : '<span class="muted">—</span>') + "</td><td>" + procNames(c) + "</td><td>" + statusChips(c) + "</td><td>" + assignedCell(c) + "</td><td>" + (c.procedures && c.procedures.indexOf("health") >= 0 ? h : '<span class="muted">—</span>') + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
     }).join("") + "</tbody></table></div>";
     var focus = document.activeElement && document.activeElement.id === "sq", pos = focus ? document.activeElement.selectionStart : 0;
     el.innerHTML = html; syncSelAll(); if (focus) { var s = document.getElementById("sq"); s.focus(); s.setSelectionRange(pos, pos); }
@@ -281,7 +282,9 @@
     api("GET", "/api/clients/" + id).then(function (r) { cur = r; paintClient(tab); }).catch(function (e) { root.innerHTML = shell("clients", '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="err">' + esc(e.message) + "</div>"); });
   }
   function headChips() { var o = []; if (has("access")) o.push(chip(ACCESS, (cur.data.access || {}).status || "none")); if (has("verify")) o.push(chip(VERIFY, (cur.data.verify || {}).status || "not_started")); if (has("whatsapp")) o.push(chip(WA, (cur.data.whatsapp || {}).status || "not_started")); if (has("wname")) o.push(chip(DNS, (cur.data.wname || {}).status || "none")); if (has("hader")) o.push(chip(HD, (cur.data.hader || {}).status || "not_started")); return o.length ? o.join(" ") : '<span class="chip warn">Procedure not chosen</span>'; }
+  function captureRow() { if (!rowDirty || !cur) return; document.querySelectorAll("[data-o]").forEach(function (i) { cur.client[i.dataset.o] = i.value; }); }
   function paintClient(tab, keep) {
+    captureRow();
     var c = cur.client, tl = tabList(); if (!tl.some(function (x) { return x[0] === tab; })) tab = "overview"; curTab = tab; var sy = window.scrollY;
     var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name, c.assigned_name && "Assigned to " + c.assigned_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions"><a class="btn plain sm" href="/report/' + c.id + '" target="_blank" rel="noopener">Export PDF</a><a class="btn plain sm" href="/report/' + c.id + '?view=summary" target="_blank" rel="noopener">One-page summary</a><span id="chips" class="chips">' + headChips() + "</span></div></div>" +
       '<div class="tabs" role="tablist">' + tl.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab" class="cp">' + T[tab]() + "</div>";
@@ -319,8 +322,8 @@
         : '<div class="panel next"><span class="lbl">Next action</span><h2>Nothing started yet</h2><p class="muted">Open the procedure and start the first step.</p><div class="toolbar">' + PROC.filter(function (x) { return has(x[0]); }).map(function (x, i) { return '<a class="btn' + (i ? " ghost" : "") + '" href="#/clients/' + c.id + "/" + x[0] + '">' + (x[0] === "health" ? "Run the health check" : "Start " + x[1].toLowerCase()) + "</a>"; }).join("") + "</div></div>";
       var summary = '<div class="summary">' + (has("access") ? '<div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + "</div>" : "") + (has("verify") ? '<div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + "</div>" : "") +
         (has("whatsapp") ? '<div class="panel"><span class="lbl">WhatsApp API</span>' + chip(WA, (d.whatsapp || {}).status || "not_started") + ' ' + chip(DNS, (d.whatsapp || {}).dnstatus || "none") + "</div>" : "") + (has("wname") ? '<div class="panel"><span class="lbl">WhatsApp name</span>' + chip(DNS, (d.wname || {}).status || "none") + "</div>" : "") + (has("hader") ? '<div class="panel"><span class="lbl">Hader prerequisites</span>' + chip(HD, (d.hader || {}).status || "not_started") + "</div>" : "") + (has("health") ? '<div class="panel"><span class="lbl">Health check</span>' + (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div>" : "") + "</div>";
-      var details = '<div class="panel"><h2>Client details</h2><div class="grid2">' + f("name", "Business name") + f("country", "Country") + f("contact_name", "Contact person") + f("contact_role", "Their role") + f("phone", "Phone") + f("whatsapp_number", "WhatsApp number") + f("email", "Email", "email") + f("review_date", "Next review date", "date") + "</div>" +
-        '<div class="field"><label for="o_notes">Notes</label><textarea id="o_notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn" data-act="savedetails">Save details</button><button class="btn danger" data-act="archive">' + (c.archived ? "Restore client" : "Archive client") + "</button></div></div>";
+      var pr = d.profile || {}, miss = []; if (!c.contact_name) miss.push("contact person"); if (!c.whatsapp_number) miss.push("WhatsApp number"); if (!c.phone && !c.email) miss.push("phone or email");
+      var details = '<div class="panel"><h2>Profile</h2>' + kvList([["Business", c.name], ["Legal name", pr.legal], ["Contact person", [c.contact_name, c.contact_role].filter(Boolean).join(", ")], ["WhatsApp number", c.whatsapp_number], ["Phone", c.phone], ["Email", c.email], ["Website", pr.website], ["Country", c.country], ["Next review", c.review_date ? fmtDate(c.review_date) : ""]]) + (miss.length ? '<p class="muted">Missing: ' + esc(miss.join(", ")) + ".</p>" : "") + '<div class="toolbar"><a class="btn' + (miss.length ? "" : " ghost") + '" href="#/clients/' + c.id + '/profile">' + (miss.length ? "Add the missing details" : "Edit profile") + "</a></div></div>";
       var guide = '<div class="panel"><h2>Send the client the guide</h2><p class="muted">A plain-language walkthrough clients can follow themselves, with direct links into Meta.</p><div class="copyrow"><code>' + esc(location.origin + "/guide") + '</code><button class="btn ghost sm" data-act="copyguide">Copy link</button><a class="btn plain sm" href="/guide" target="_blank" rel="noopener">Open ' + ic("ext", "ic s") + "</a></div></div>";
       return updBanner() + assignPanel() + procPanel() + (p.length ? nxt + summary + sharePanel() : "") + details + (p.length ? guide : "");
     },
@@ -345,6 +348,16 @@
         '<div class="panel"><h2>Display name</h2><div class="grid2">' + sel("wname", "status", "Display name status in Meta", DNS) + '<div class="field"><label for="f_nsub">Submitted on</label><input type="date" id="f_nsub" data-s="wname" data-k="submitted" value="' + esc(w.submitted || "") + '"></div></div>' + ta("wname", "notes", "Notes, including any rejection reason") + "</div>" +
         '<div class="panel"><h2>Display name check</h2><p class="muted">Type the name the client wants to show on WhatsApp. The check runs as you type.</p><div class="grid2">' + fld("display", "Display name") + fld("legal", "Legal business name", vd.name) + fld("site", "Website", vd.site, "https://") + fld("number", "WhatsApp phone number", cur.client.whatsapp_number, "+961 …") + '</div><div id="ncres">' + window.NameCheck.html(r) + "</div></div>" +
         '<div class="panel"><h2>Guided steps</h2><p class="muted">Start a step to open it and see what to do and which documents are needed.</p>' + progress("wname") + TRACKS.wname.steps.map(function (s, i) { return stepCard("wname", i); }).join("") + "</div>";
+    },
+    profile: function () {
+      var c = cur.client, pr = cur.data.profile || {}, cs = pr.contacts || [];
+      function r(k, label, ty, ph) { return '<div class="field"><label for="p_' + k + '">' + label + '</label><input id="p_' + k + '" type="' + (ty || "text") + '" data-o="' + k + '" value="' + esc(c[k] || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></div>"; }
+      return '<div class="head head-s"><span class="muted small">Changes save automatically.</span><span class="saved" id="saved" role="status"></span></div>' +
+        '<div class="panel"><h2>Business</h2><div class="grid2">' + r("name", "Business name") + tx("profile", "legal", "Legal name (as on the registration)") + tx("profile", "website", "Website") + r("country", "Country") + "</div>" + tx("profile", "address", "Address") + r("review_date", "Next review date", "date") + "</div>" +
+        '<div class="panel"><h2>WhatsApp</h2><div class="grid2">' + r("whatsapp_number", "WhatsApp number", "text", "+961 …") + '</div><p class="muted small">The WhatsApp pages and the client’s own page start from this number.</p></div>' +
+        '<div class="panel"><h2>Main contact</h2><div class="grid2">' + r("contact_name", "Contact person") + r("contact_role", "Their role") + r("phone", "Phone") + r("email", "Email", "email") + "</div></div>" +
+        '<div class="panel"><h2>Other contacts</h2><p class="muted">For example someone in accounting or operations.</p>' + (cs.length ? '<div class="tablewrap"><table class="mini"><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th></th></tr></thead><tbody>' + cs.map(function (x, i) { var k = "contacts." + i + "."; return '<tr><td><input type="text" aria-label="Name" data-s="profile" data-k="' + k + 'name" value="' + esc(x.name || "") + '"></td><td><input type="text" aria-label="Role" data-s="profile" data-k="' + k + 'role" value="' + esc(x.role || "") + '"></td><td><input type="text" aria-label="Phone" data-s="profile" data-k="' + k + 'phone" value="' + esc(x.phone || "") + '"></td><td><input type="text" aria-label="Email" data-s="profile" data-k="' + k + 'email" value="' + esc(x.email || "") + '"></td><td><button class="btn plain sm" data-act="delcontact" data-i="' + i + '" aria-label="Remove contact">' + ic("x", "ic s") + "</button></td></tr>"; }).join("") + "</tbody></table></div>" : "") + '<p><button class="btn ghost sm" data-act="addcontact">' + ic("plus", "ic s") + "Add contact</button></p></div>" +
+        '<div class="panel"><h2>Notes</h2><div class="field"><textarea id="p_notes" aria-label="Notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn danger" data-act="archive">' + (c.archived ? "Restore client" : "Archive client") + "</button></div></div>";
     },
     hader: function () {
       var h = cur.data.hader || {}, vd = (cur.data.verify || {}).details || {};
@@ -402,9 +415,17 @@
     }).catch(function (e) { dirty[sec] = true; setSaved("Couldn’t save: " + e.message, true); });
   }
   function touch(sec) { dirty[sec] = true; setSaved("Saving…"); clearTimeout(saveT[sec]); saveT[sec] = setTimeout(function () { flush(sec); }, 700); }
-  function flushAll() { return Promise.all(Object.keys(dirty).map(flush)); }
+  var rowT = null, rowDirty = false;
+  function touchRow() { rowDirty = true; setSaved("Saving…"); clearTimeout(rowT); rowT = setTimeout(flushRow, 700); }
+  function flushRow() {
+    clearTimeout(rowT); if (!rowDirty || !cur) return Promise.resolve(); rowDirty = false;
+    var body = {}, els = document.querySelectorAll("[data-o]"); if (!els.length) return Promise.resolve();
+    els.forEach(function (i) { body[i.dataset.o] = i.value; });
+    return api("PATCH", "/api/clients/" + cur.client.id, body).then(function (r) { cur.client = r.client; setSaved("All changes saved"); }).catch(function (e) { rowDirty = true; setSaved("Couldn’t save: " + e.message, true); });
+  }
+  function flushAll() { return Promise.all(Object.keys(dirty).map(flush).concat(rowDirty ? [flushRow()] : [])); }
   document.addEventListener("visibilitychange", function () { if (document.hidden) flushAll(); });
-  window.addEventListener("beforeunload", function (e) { if (Object.keys(dirty).length) { flushAll(); e.preventDefault(); } });
+  window.addEventListener("beforeunload", function (e) { if (Object.keys(dirty).length || rowDirty) { flushAll(); e.preventDefault(); } });
 
   /* ---------- team + account ---------- */
   var teamCounts = {};
@@ -439,6 +460,7 @@
     if (t.id === "imp_text" || t.id === "imp_proc" || t.id === "imp_cn") { importPreview(); return; }
     if (t.id === "af") { listState.who = t.value; paintList(); return; }
     if (t.id === "pf") { listState.proc = t.value; paintList(); return; }
+    if (t.dataset && t.dataset.o && cur) { touchRow(); return; }
     if (t.dataset && t.dataset.s && t.type !== "checkbox" && t.type !== "radio") { var d = cur.data; d[t.dataset.s] = d[t.dataset.s] || {}; setPath(d[t.dataset.s], t.dataset.k, t.value); touch(t.dataset.s); if ((t.dataset.s === "whatsapp" || t.dataset.s === "wname") && /^(display|legal|site)$/.test(t.dataset.k)) ncUpdate(t.dataset.s); if (t.dataset.s === "hader" && /^(portfolio|wa)$/.test(t.dataset.k)) cmpUpdate(); }
   });
   document.addEventListener("change", function (e) {
@@ -467,7 +489,7 @@
     }
     else if (act === "createclient") {
       api("POST", "/api/clients", { name: $id("nc_name").value, contact_name: $id("nc_contact").value, contact_role: $id("nc_role").value, phone: $id("nc_phone").value, whatsapp_number: $id("nc_wa").value, email: $id("nc_email").value, country: $id("nc_country").value, review_date: $id("nc_review").value, procedures: readProcs("nc"), assigned_to: $id("nc_assign").value ? Number($id("nc_assign").value) : null })
-        .then(function (r) { closeModal(); cur = null; location.hash = "#/clients/" + r.client.id + "/overview"; }).catch(function (x) { $id("me").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
+        .then(function (r) { closeModal(); cur = null; location.hash = "#/clients/" + r.client.id + "/profile"; }).catch(function (x) { $id("me").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
     }
     else if (act === "closemodal") closeModal();
     else if (act === "importclients") {
@@ -496,6 +518,8 @@
       var pr = readProcs(b.dataset.pre); if (!pr.length) { toast("Tick at least one procedure."); return; }
       api("PATCH", "/api/clients/" + cur.client.id, { procedures: pr }).then(function () { return api("GET", "/api/clients/" + cur.client.id); }).then(function (r) { cur = r; editProcs = false; paintClient("overview", true); toast("Procedure saved"); }).catch(fail);
     }
+    else if (act === "addcontact") { var pf = cur.data.profile = cur.data.profile || {}; pf.contacts = pf.contacts || []; pf.contacts.push({}); touch("profile"); flush("profile").then(function () { paintClient("profile", true); }); }
+    else if (act === "delcontact") { cur.data.profile.contacts.splice(Number(b.dataset.i), 1); touch("profile"); flush("profile").then(function () { paintClient("profile", true); }); }
     else if (act === "savedetails") {
       var body = {}; document.querySelectorAll("[data-o]").forEach(function (i) { body[i.dataset.o] = i.value; });
       api("PATCH", "/api/clients/" + cur.client.id, body).then(function (r) { cur.client = r.client; toast("Details saved"); }).catch(fail);
@@ -604,7 +628,7 @@
   }
   // Live refresh: when a client works through their link, the team sees it without reloading.
   setInterval(function () {
-    if (!me || document.hidden || !modal.hidden || Object.keys(dirty).length) return;
+    if (!me || document.hidden || !modal.hidden || Object.keys(dirty).length || rowDirty) return;
     var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
     var m = location.hash.match(/^#\/clients\/(\d+)/);
     if (m && cur && String(cur.client.id) === m[1]) {

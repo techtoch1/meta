@@ -253,3 +253,11 @@ th.sel, td.sel { width: 40px; padding-right: 0; } .sel input { width: 18px; heig
 .bulklist { max-height: 220px; overflow: auto; }
 
 .sub2 { margin: 14px 0 6px; }
+
+.kvl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 14px; margin: 0 0 8px; } .kvl dt { color: var(--muted); } .kvl dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .kvl { grid-template-columns: 1fr; } .kvl dt { margin-top: 6px; } }
+
+.nocontact { font-weight: 400; font-style: italic; } td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.click td .sub { color: var(--text); font-size: 14px; }
+
+table.clients { min-width: 1040px; } table.clients td:nth-child(2) { min-width: 250px; } table.clients td:nth-child(4) { min-width: 170px; }

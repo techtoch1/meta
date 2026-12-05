@@ -29,6 +29,14 @@ Server (one time): `deploy/setup.sh`, then `PORT=<free port>` in `/etc/aligned-c
 
 Back up the whole `/var/lib/aligned-checklist/` folder: `data.db` (plus its `-wal` and `-shm` files while running) and the `uploads/` folder with client documents. Example: `sqlite3 data.db ".backup backup.db"` or copy all three files while the service is stopped.
 
+## Client list
+
+The first line of each client is the **contact person** and the line under it is the **business**. Clients without a contact person yet show "No contact person yet", a reminder to fill in the Profile. The WhatsApp number has its own column, and the search finds the contact, the business and the number.
+
+## Business profile
+
+Every client has a **Profile** tab, and you land on it right after creating a client. It holds the business name, legal name, website, address, country and next review date, the **WhatsApp number**, the main contact (name, role, phone, email), any number of **other contacts**, and notes. Everything saves as you type. The Overview shows a read-only summary, lists what is still missing, and links to the Profile. Profile details stay inside the team portal: they are never shown on the client's link, and the PDF includes them.
+
 ## WhatsApp number
 
 Every client has a **WhatsApp number**: on the New client form, in the client's details, in the client list (under the name, and searchable), in the import (fifth column) and in the PDF. The WhatsApp API and WhatsApp name tabs, and the client's own page, start from it, and a number typed there takes priority.

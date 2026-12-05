@@ -330,3 +330,16 @@ test("clients have a WhatsApp number that feeds the WhatsApp pages", async () =>
   await call(base, "PUT", `/api/clients/${made.id}/data/wname`, { number: "+961 3 000 000" }, c);
   assert.equal((await pub(base, sh.token, "GET", "")).json.wname.number, "+961 3 000 000"); // a number typed on the page wins
 });
+
+test("business profile: extra details and contacts are kept internal", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const id = (await call(base, "POST", "/api/clients", { name: "Prof Co", procedures: ["verify"] }, c)).json.client.id;
+  const prof = { legal: "Prof Company SAL", website: "https://prof.example", address: "Hamra, Beirut", contacts: [{ name: "Nicolas", role: "Director of Operations", phone: "+961 3 989 959", email: "n@prof.example" }] };
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/profile`, prof, c)).status, 200);
+  const got = (await call(base, "GET", `/api/clients/${id}`, null, c)).json; assert.equal(got.data.profile.legal, "Prof Company SAL"); assert.equal(got.data.profile.contacts[0].name, "Nicolas");
+  const sh = (await call(base, "POST", `/api/clients/${id}/share`, {}, c)).json.share;
+  const view = JSON.stringify((await pub(base, sh.token, "GET", "")).json);
+  assert.ok(!view.includes("Nicolas") && !view.includes("Prof Company SAL") && !view.includes("Hamra"));       // never shown on the client page
+  assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "profile.legal": "x" } })).status, 400);   // and not writable from it
+});
