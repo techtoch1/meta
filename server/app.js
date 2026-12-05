@@ -83,11 +83,21 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     if (v === undefined) return me.id; if (v === null || v === "") return null;
     const id = Number(v); if (!Number.isInteger(id) || !q("SELECT 1 FROM users WHERE id = ? AND active = 1").get(id)) throw bad("Choose an active team member."); return id;
   }
+  const holdingOf = (c) => (c.holding_id ? q("SELECT * FROM holdings WHERE id = ?").get(c.holding_id) : null);
+  function pickHolding(v) {
+    if (v === undefined || v === null || v === "") return null;
+    const id = Number(v); if (!Number.isInteger(id) || !q("SELECT 1 FROM holdings WHERE id = ?").get(id)) throw bad("That holding doesn’t exist."); return id;
+  }
+  function holdingRow(h) {
+    return { id: h.id, name: h.name, contact_name: h.contact_name, contact_role: h.contact_role, phone: h.phone, email: h.email, notes: h.notes, created_at: h.created_at, updated_at: h.updated_at,
+      businesses: q("SELECT COUNT(*) AS n FROM clients WHERE holding_id = ? AND archived = 0").get(h.id).n };
+  }
   function clientRow(c) {
+    const h = holdingOf(c) || {};
     const data = JSON.parse(c.data || "{}");
     const answers = (data.health && data.health.answers) || {};
     return {
-      id: c.id, procedures: parseProcs(c), assigned_to: c.assigned_to || null, assigned_name: assignee(c).name, assigned_active: assignee(c).active, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, whatsapp_number: c.whatsapp_number || "", email: c.email, country: c.country,
+      id: c.id, holding_id: c.holding_id || null, holding_name: h.name || "", contact_name_eff: c.contact_name || h.contact_name || "", contact_role_eff: c.contact_role || h.contact_role || "", phone_eff: c.phone || h.phone || "", email_eff: c.email || h.email || "", procedures: parseProcs(c), assigned_to: c.assigned_to || null, assigned_name: assignee(c).name, assigned_active: assignee(c).active, name: c.name, contact_name: c.contact_name, contact_role: c.contact_role, phone: c.phone, whatsapp_number: c.whatsapp_number || "", email: c.email, country: c.country,
       review_date: c.review_date, notes: c.notes, archived: !!c.archived, created_at: c.created_at, updated_at: c.updated_at,
       access_status: (data.access && data.access.status) || "none", whatsapp_status: (data.whatsapp && data.whatsapp.status) || "not_started", wa_name_status: (data.whatsapp && data.whatsapp.dnstatus) || "none", wname_status: (data.wname && data.wname.status) || "none", hader_status: (data.hader && data.hader.status) || "not_started", verify_status: (data.verify && data.verify.status) || "not_started",
       client_update: !!(data.client && data.client.submitted && (!data.client.acked || data.client.acked < data.client.submitted)), share_active: !!(c.share_token && (!c.share_expires || c.share_expires > now())),
@@ -257,6 +267,48 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       } catch (e) { db.exec("ROLLBACK"); throw e; }
       return json(200, { changed, unchanged, missing });
     }
+    if (p === "/api/clients/bulk-holding" && method === "POST") {
+      const b = await body(req);
+      const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500) : [];
+      if (!ids.length) throw bad("Select at least one business.");
+      if (b.holding_id === undefined) throw bad("Choose a holding.");
+      const hid = pickHolding(b.holding_id), hname = hid ? q("SELECT name FROM holdings WHERE id = ?").get(hid).name : "";
+      let changed = 0, unchanged = 0, missing = 0;
+      db.exec("BEGIN");
+      try {
+        for (const id of ids) {
+          const c = q("SELECT id, holding_id FROM clients WHERE id = ?").get(id);
+          if (!c) { missing++; continue; }
+          if ((c.holding_id || null) === hid) { unchanged++; continue; }
+          q("UPDATE clients SET holding_id = ?, updated_at = ? WHERE id = ?").run(hid, now(), id);
+          log(id, me.id, "event", hid ? "Added to holding " + hname : "Removed from holding"); changed++;
+        }
+        db.exec("COMMIT");
+      } catch (e) { db.exec("ROLLBACK"); throw e; }
+      return json(200, { changed, unchanged, missing });
+    }
+    if (p === "/api/holdings" && method === "GET") return json(200, { holdings: q("SELECT * FROM holdings ORDER BY name COLLATE NOCASE").all().map(holdingRow) });
+    if (p === "/api/holdings" && method === "POST") {
+      const b = await body(req), name = str(b.name, 200); if (!name) throw bad("Enter the holding’s name.");
+      if (q("SELECT 1 FROM holdings WHERE lower(name) = lower(?)").get(name)) throw bad("A holding with that name already exists.");
+      const t = now(), r = q("INSERT INTO holdings (name,contact_name,contact_role,phone,email,notes,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.notes, 5000), me.id, t, t);
+      return json(201, { holding: holdingRow(q("SELECT * FROM holdings WHERE id = ?").get(r.lastInsertRowid)) });
+    }
+    if ((m = p.match(/^\/api\/holdings\/(\d+)$/))) {
+      const id = Number(m[1]), h = q("SELECT * FROM holdings WHERE id = ?").get(id); if (!h) throw new HttpError(404, "Not found.");
+      if (method === "GET") return json(200, { holding: holdingRow(h), businesses: q("SELECT * FROM clients WHERE holding_id = ? AND archived = 0 ORDER BY name COLLATE NOCASE").all(id).map(clientRow) });
+      if (method === "PATCH") {
+        const b = await body(req), f = (k, max) => (b[k] !== undefined ? str(b[k], max) : h[k]), name = f("name", 200); if (!name) throw bad("The holding’s name can’t be empty.");
+        if (q("SELECT 1 FROM holdings WHERE lower(name) = lower(?) AND id != ?").get(name, id)) throw bad("A holding with that name already exists.");
+        q("UPDATE holdings SET name=?,contact_name=?,contact_role=?,phone=?,email=?,notes=?,updated_at=? WHERE id=?").run(name, f("contact_name", 200), f("contact_role", 200), f("phone", 100), f("email", 200), f("notes", 5000), now(), id);
+        return json(200, { holding: holdingRow(q("SELECT * FROM holdings WHERE id = ?").get(id)) });
+      }
+      if (method === "DELETE") {
+        if (q("SELECT COUNT(*) AS n FROM clients WHERE holding_id = ?").get(id).n) throw bad("Move or remove its businesses first.");
+        q("DELETE FROM holdings WHERE id = ?").run(id); return json(200, { ok: true });
+      }
+    }
     if (p === "/api/team" && method === "GET") return json(200, { users: q("SELECT id, name FROM users WHERE active = 1 ORDER BY name").all() });
     /* team */
     if (p === "/api/users" && method === "GET") { admin(); return json(200, { users: q("SELECT * FROM users ORDER BY name").all().map(publicUser) }); }
@@ -289,9 +341,9 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
     if (p === "/api/clients" && method === "POST") {
       const b = await body(req), name = str(b.name, 200); if (!name) throw bad("Enter the client’s business name.");
       const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose what this client needs: access recovery, verification, both, or a health check.");
-      const owner = pickAssignee(b.assigned_to, me);
-      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures,assigned_to,whatsapp_number) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs), owner, str(b.whatsapp_number, 100));
+      const owner = pickAssignee(b.assigned_to, me), holding = pickHolding(b.holding_id);
+      const t = now(), r = q("INSERT INTO clients (name,contact_name,contact_role,phone,email,country,review_date,notes,created_by,created_at,updated_at,procedures,assigned_to,whatsapp_number,holding_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(name, str(b.contact_name, 200), str(b.contact_role, 200), str(b.phone, 100), str(b.email, 200), str(b.country, 100), str(b.review_date, 10), str(b.notes, 5000), me.id, t, t, JSON.stringify(procs), owner, str(b.whatsapp_number, 100), holding);
       log(r.lastInsertRowid, me.id, "event", "Client created for: " + procs.map((x) => TRACK_NAME[x]).join(", ") + (owner ? ". Assigned to " + q("SELECT name FROM users WHERE id = ?").get(owner).name : ""));
       return json(201, { client: clientRow(q("SELECT * FROM clients WHERE id = ?").get(r.lastInsertRowid)) });
     }
@@ -333,6 +385,10 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
           const owner = pickAssignee(b.assigned_to, me);
           if (owner !== (c.assigned_to || null)) { q("UPDATE clients SET assigned_to = ? WHERE id = ?").run(owner, id); log(id, me.id, "event", owner ? "Assigned to " + q("SELECT name FROM users WHERE id = ?").get(owner).name : "Unassigned"); }
         }
+        if (b.holding_id !== undefined) {
+          const hid = pickHolding(b.holding_id);
+          if (hid !== (c.holding_id || null)) { q("UPDATE clients SET holding_id = ? WHERE id = ?").run(hid, id); log(id, me.id, "event", hid ? "Added to holding " + q("SELECT name FROM holdings WHERE id = ?").get(hid).name : "Removed from holding"); }
+        }
         if (b.procedures !== undefined) {
           const procs = normProcs(b.procedures); if (!procs.length) throw bad("Choose at least one procedure.");
           if (JSON.stringify(procs) !== JSON.stringify(parseProcs(c))) { q("UPDATE clients SET procedures = ? WHERE id = ?").run(JSON.stringify(procs), id); log(id, me.id, "event", "Procedures set to: " + procs.map((x) => TRACK_NAME[x]).join(", ")); }
@@ -347,6 +403,7 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
         if (m[3] === "access" && b.status !== undefined && !ACCESS.includes(b.status)) throw bad("Unknown access status.");
         if (m[3] === "verify" && b.status !== undefined && !VERIFY.includes(b.status)) throw bad("Unknown verification status.");
         if (m[3] === "hader" && b.status !== undefined && !["not_started", "checking", "ready", "connected", "blocked"].includes(b.status)) throw bad("Unknown Hader onboarding status.");
+        if (m[3] === "hader" && b.connection !== undefined && !["not_connected", "waiting", "connected", "problem"].includes(b.connection)) throw bad("Unknown connection status.");
         if (m[3] === "wname" && b.status !== undefined && !["none", "review", "approved", "rejected"].includes(b.status)) throw bad("Unknown display name status.");
         if (m[3] === "whatsapp") {
           if (b.status !== undefined && !["not_started", "preparing", "number", "review", "live", "problem"].includes(b.status)) throw bad("Unknown WhatsApp status.");

@@ -30,6 +30,7 @@
   var WA = [["not_started", "Not started", "none"], ["preparing", "Preparing", "warn"], ["number", "Number registered", "info"], ["review", "Display name in review", "info"], ["live", "Live", "ok"], ["problem", "Needs attention", "bad"]];
   var DNS = [["none", "Name not submitted", "none"], ["review", "Name in review", "warn"], ["approved", "Name approved", "ok"], ["rejected", "Name rejected", "bad"]];
   var HD = [["not_started", "Not started", "none"], ["checking", "Checking prerequisites", "warn"], ["ready", "Ready to connect", "info"], ["connected", "Connected to Hader", "ok"], ["blocked", "Blocked", "bad"]];
+  var HCON = [["not_connected", "Not connected", "none"], ["waiting", "Waiting for QR scan", "warn"], ["connected", "Connected to Hader", "ok"], ["problem", "Problem", "bad"]];
   var QUAL = [["", "Not known", "none"], ["green", "Green (high)", "ok"], ["yellow", "Yellow (medium)", "warn"], ["red", "Red (low)", "bad"]];
   function chip(list, v) { var x = list.filter(function (a) { return a[0] === v; })[0] || list[0]; return '<span class="chip ' + x[2] + '">' + esc(x[1]) + "</span>"; }
   function opts(list, v) { return list.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === v ? " selected" : "") + ">" + esc(a[1]) + "</option>"; }).join(""); }
@@ -37,7 +38,7 @@
   var WHO = { client: ["Client does this", "info"], aligned: ["Aligned does this", "none"], both: ["Together", "warn"] };
   var BS = "https://business.facebook.com/settings", HELP = "https://www.facebook.com/business/help";
   var WHOSET = { former: "a former employee", agency: "an agency or freelancer", developer: "our website developer", family: "a family member or friend" };
-  function ctx() { var c = cur.client, a = cur.data.access || {}; return { client: c.name, contact: c.contact_name, page: a.page, who: WHOSET[a.who] || "someone outside our team" }; }
+  function ctx() { var c = cur.client, a = cur.data.access || {}; return { client: c.name, contact: c.contact_name_eff || c.contact_name, page: a.page, who: WHOSET[a.who] || "someone outside our team" }; }
   var TRACKS = {
     access: { name: "Access recovery", list: ACCESS,
       docs: [["id", "The client’s ID (passport or national ID)", "The name must match the name on the Facebook profile making the claim.", "id"], ["reg", "Commercial registration", "It must show the client’s full legal company name.", "building"], ["bill", "A recent utility bill or official letter", "It must show the business name and address.", "doc"], ["mail", "A work email on the client’s company website", "For example name@clientcompany.com, not Gmail.", "mail"], ["auth", "Proof the claimant is allowed to act for the company", "The claimant is the owner, or holds a signed letter on company letterhead.", "users"], ["note", "A short note about the person who had access", "Who they were and when they left, for example “left the company in March 2024”.", "doc"]],
@@ -152,7 +153,7 @@
     return '<div class="panel procbar"><span class="lbl">Procedure</span> ' + PROC.filter(function (x) { return has(x[0]); }).map(function (x) { return '<span class="chip info">' + x[1] + "</span>"; }).join(" ") + ' <button class="btn plain sm" data-act="editprocs">Change</button></div>';
   }
   function tabList() {
-    var t2 = [["overview", "Overview"], ["profile", "Profile"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]); if (has("wname")) t2.push(["wname", "WhatsApp name"]); if (has("hader")) t2.push(["hader", "Hader prerequisites"]);
+    var t2 = [["overview", "Overview"], ["profile", "Profile"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]); if (has("wname")) t2.push(["wname", "WhatsApp name"]); if (has("hader")) { t2.push(["hader", "Hader prerequisites"]); t2.push(["hader-whatsapp", "Hader WhatsApp"]); }
     if (has("access") || has("verify") || has("whatsapp") || has("wname")) t2.push(["documents", "Documents"]); if (has("health")) t2.push(["health", "Health check"]); t2.push(["activity", "Activity"]); return t2;
   }
   function kvList(rows) { var r = rows.filter(function (x) { return x[1]; }); return r.length ? '<dl class="kvl">' + r.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl>" : '<p class="muted">Nothing entered yet.</p>'; }
@@ -203,7 +204,13 @@
   }
 
   /* ---------- clients list ---------- */
-  var team = [];
+  function openNewClient(holdingId) {
+    var rd = new Date(); rd.setMonth(rd.getMonth() + 6);
+    openModal("<h2>New client</h2><div id=\"me\"></div>" + mf("nc_name", "Business name", "text", "", "required") + '<div class="grid2">' + mf("nc_contact", "Contact person") + mf("nc_role", "Their role") + mf("nc_phone", "Phone") + mf("nc_wa", "WhatsApp number") + mf("nc_email", "Email", "email") + mf("nc_country", "Country") + '<div class="field"><label for="nc_hold">Holding (one contact, several businesses)</label><select id="nc_hold">' + holdingOptions(holdingId, true) + '</select></div><div class="field"><label for="nc_assign">Assigned to</label><select id="nc_assign">' + teamOptions(me.id) + "</select></div>" + mf("nc_review", "Next review date", "date", rd.toISOString().slice(0, 10)) + '</div><div class="lbl">What does this business need?</div>' + procSelector("nc", []) + '<div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" data-act="createclient">Create client</button></div>');
+  }
+  var team = [], holdings = [], collapsed = {};
+  function loadHoldings() { return api("GET", "/api/holdings").then(function (r) { holdings = r.holdings; }).catch(function () {}); }
+  function holdingOptions(sel, withNone) { return (withNone ? '<option value="">No holding</option>' : "") + holdings.map(function (h) { return '<option value="' + h.id + '"' + (String(sel) === String(h.id) ? " selected" : "") + ">" + esc(h.name) + "</option>"; }).join(""); }
   function loadTeam() { return api("GET", "/api/team").then(function (r) { team = r.users; }).catch(function () {}); }
   function teamOptions(sel, c) {
     var o = '<option value="">Unassigned</option>' + team.map(function (u) { return '<option value="' + u.id + '"' + (String(sel) === String(u.id) ? " selected" : "") + ">" + esc(u.name) + (me && u.id === me.id ? " (me)" : "") + "</option>"; }).join("");
@@ -229,18 +236,37 @@
   }
   function bulkBar() {
     var n = Object.keys(selected).length; if (!n) return "";
-    return '<div class="bulkbar" id="bulk"><b>' + n + " client" + (n > 1 ? "s" : "") + ' selected</b><select id="bulk_to" aria-label="Assign the selected clients to"><option value=""' + (listState.bulkTo ? "" : " selected") + ' disabled>Assign to…</option><option value="none"' + (listState.bulkTo === "none" ? " selected" : "") + ">Unassigned</option>" + team.map(function (u) { return '<option value="' + u.id + '"' + (listState.bulkTo === String(u.id) ? " selected" : "") + ">" + esc(u.name) + (me && u.id === me.id ? " (me)" : "") + "</option>"; }).join("") + '</select><button class="btn sm" data-act="bulkapply">Reassign</button><button class="btn plain sm" data-act="bulkclear">Clear selection</button></div>';
+    return '<div class="bulkbar" id="bulk"><b>' + n + " client" + (n > 1 ? "s" : "") + ' selected</b><select id="bulk_to" aria-label="Assign the selected clients to"><option value=""' + (listState.bulkTo ? "" : " selected") + ' disabled>Assign to…</option><option value="none"' + (listState.bulkTo === "none" ? " selected" : "") + ">Unassigned</option>" + team.map(function (u) { return '<option value="' + u.id + '"' + (listState.bulkTo === String(u.id) ? " selected" : "") + ">" + esc(u.name) + (me && u.id === me.id ? " (me)" : "") + "</option>"; }).join("") + '</select><button class="btn sm" data-act="bulkapply">Reassign</button><span class="bsep"></span><select id="bulk_h" aria-label="Group the selected businesses under a holding"><option value=""' + (listState.bulkH ? "" : " selected") + ' disabled>Group under…</option>' + holdings.map(function (h) { return '<option value="' + h.id + '"' + (listState.bulkH === String(h.id) ? " selected" : "") + ">" + esc(h.name) + "</option>"; }).join("") + '<option value="none">Remove from holding</option><option value="new">New holding…</option></select><button class="btn sm" data-act="bulkgroup">Group</button><button class="btn plain sm" data-act="bulkclear">Clear selection</button></div>';
   }
   function syncSelAll() {
     var all = document.getElementById("selall"); if (!all) return; var n = listState.shownIds.filter(function (id) { return selected[id]; }).length;
     all.checked = n > 0 && n === listState.shownIds.length; all.indeterminate = n > 0 && n < listState.shownIds.length;
   }
   function assignedCell(c) { return c.assigned_to ? esc(c.assigned_name) + (c.assigned_active ? "" : ' <span class="chip warn">Inactive</span>') : '<span class="chip warn">Unassigned</span>'; }
-  var listState = { q: "", proc: "", who: "", archived: false, rows: [], shownIds: [], bulkTo: "" }, selected = {};
+  var listState = { q: "", proc: "", who: "", archived: false, rows: [], shownIds: [], bulkTo: "", bulkH: "" }, selected = {};
+  var curHoldingId = null, holdT = null, holdDirty = false;
+  function viewHolding(id) {
+    curHoldingId = id; cur = null;
+    root.innerHTML = shell("clients", '<p class="muted">Loading…</p>');
+    Promise.all([api("GET", "/api/holdings/" + id), api("GET", "/api/clients"), loadTeam()]).then(function (res) {
+      var h = res[0].holding, biz = res[0].businesses, loose = res[1].clients.filter(function (c) { return !c.holding_id; });
+      root.innerHTML = shell("clients", '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">Holding</p><h1 id="hname">' + esc(h.name) + '</h1></div><div class="actions"><button class="btn" data-act="holdaddbiz" data-id="' + h.id + '">' + ic("plus") + 'Add business</button></div></div><div class="cp">' +
+        '<div class="head head-s"><span class="muted small">Changes save automatically.</span><span class="saved" id="saved" role="status"></span></div>' +
+        '<div class="panel"><h2>Holding details</h2><p class="muted">The contact details apply to every business in this holding, unless a business has its own.</p><div class="grid2">' +
+        [["name", "Holding name"], ["contact_name", "Contact person"], ["contact_role", "Their role"], ["phone", "Phone"], ["email", "Email"]].map(function (f) { return '<div class="field"><label for="h_' + f[0] + '">' + f[1] + '</label><input id="h_' + f[0] + '" type="' + (f[0] === "email" ? "email" : "text") + '" data-hf="' + f[0] + '" value="' + esc(h[f[0]] || "") + '"></div>'; }).join("") + '</div><div class="field"><label for="h_notes">Notes</label><textarea id="h_notes" data-hf="notes">' + esc(h.notes || "") + "</textarea></div></div>" +
+        "<div class=\"panel\"><h2>Businesses (" + biz.length + ")</h2>" + (biz.length ? '<div class="tablewrap"><table class="mini"><thead><tr><th>Business</th><th>WhatsApp</th><th>Procedure</th><th>Status</th><th>Assigned to</th><th></th></tr></thead><tbody>' + biz.map(function (c) { return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td class="nm">' + esc(c.name) + '</td><td class="num">' + esc(c.whatsapp_number || "") + "</td><td>" + procNames(c) + "</td><td>" + statusChips(c) + "</td><td>" + assignedCell(c) + '</td><td><button class="btn plain sm" data-act="holdremove" data-id="' + c.id + '">Remove</button></td></tr>'; }).join("") + "</tbody></table></div>" : '<p class="muted">No businesses yet. Add a new one, or add an existing one below.</p>') + "</div>" +
+        '<div class="panel"><h2>Add an existing business</h2><div class="copyrow"><select id="hold_attach" class="pfilter" aria-label="Business to add"><option value="">Choose a business…</option>' + loose.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + "</option>"; }).join("") + '</select><button class="btn ghost sm" data-act="holdattach">Add to this holding</button></div></div>' +
+        (biz.length ? "" : '<div class="panel"><button class="btn danger" data-act="holddelete">Delete this holding</button></div>') + "</div>");
+    }).catch(function (e) { root.innerHTML = shell("clients", '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="err">' + esc(e.message) + "</div>"); });
+  }
+  function flushHolding() {
+    clearTimeout(holdT); if (!holdDirty || !curHoldingId) return Promise.resolve(); holdDirty = false;
+    var body = {}, els = document.querySelectorAll("[data-hf]"); if (!els.length) return Promise.resolve(); els.forEach(function (i) { body[i.dataset.hf] = i.value; });
+    return api("PATCH", "/api/holdings/" + curHoldingId, body).then(function (r) { setSaved("All changes saved"); var n = document.getElementById("hname"); if (n) n.textContent = r.holding.name; return loadHoldings(); }).catch(function (e) { holdDirty = true; setSaved("Couldn’t save: " + e.message, true); });
+  }
   function viewClients() {
-    loadTeam();
-    root.innerHTML = shell("clients", '<div class="head"><div><p class="eyebrow">Clients</p><h1>Client access</h1></div><div class="actions"><button class="btn plain" data-act="importclients">Import clients</button><button class="btn" data-act="newclient">' + ic("plus") + 'New client</button></div></div><div id="cl"><p class="muted">Loading…</p></div>');
-    loadList();
+    root.innerHTML = shell("clients", '<div class="head"><div><p class="eyebrow">Clients</p><h1>Client access</h1></div><div class="actions"><button class="btn plain" data-act="newholding">New holding</button><button class="btn plain" data-act="importclients">Import clients</button><button class="btn" data-act="newclient">' + ic("plus") + 'New client</button></div></div><div id="cl"><p class="muted">Loading…</p></div>');
+    Promise.all([loadTeam(), loadHoldings()]).then(loadList);
   }
   function loadList() {
     api("GET", "/api/clients?archived=" + (listState.archived ? 1 : 0)).then(function (r) { listState.rows = r.clients; paintList(); }).catch(function (e) { var c = document.getElementById("cl"); if (c) c.innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
@@ -248,10 +274,27 @@
   var PN = { access: "Access recovery", verify: "Verification", whatsapp: "WhatsApp API", wname: "WhatsApp name", hader: "Hader prerequisites", health: "Health check" };
   function procNames(c) { return c.procedures ? c.procedures.filter(function (x) { return x !== "health"; }).map(function (x) { return PN[x]; }).join(" + ") || "Health check" : '<span class="chip warn">Not chosen</span>'; }
   function statusChips(c) { if (!c.procedures) return '<span class="muted">—</span>'; var o = []; if (c.procedures.indexOf("access") >= 0) o.push(chip(ACCESS, c.access_status)); if (c.procedures.indexOf("verify") >= 0) o.push(chip(VERIFY, c.verify_status)); if (c.procedures.indexOf("whatsapp") >= 0) o.push(chip(WA, c.whatsapp_status)); if (c.procedures.indexOf("wname") >= 0) o.push(chip(DNS, c.wname_status)); if (c.procedures.indexOf("hader") >= 0) o.push(chip(HD, c.hader_status)); return o.length ? '<div class="chips">' + o.join("") + "</div>" : '<span class="muted">—</span>'; }
+  function rowHtml(c, grouped, t) {
+    var h = c.health_answered ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " issue" + (c.health_issues > 1 ? "s" : "") + "</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>';
+    var r = c.review_date ? '<span class="' + (c.review_date < t ? "chip bad" : "") + '">' + esc(fmtDate(c.review_date)) + "</span>" : '<span class="muted">Not set</span>';
+    var first = grouped ? esc(c.name) : (c.contact_name_eff ? esc(c.contact_name_eff) : '<span class="muted nocontact">No contact person yet</span>'), second = grouped ? esc(c.contact_name || "") : esc(c.name);
+    return '<tr class="click' + (grouped ? " child" : "") + '" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td class="sel"><input type="checkbox" class="rowsel" data-id="' + c.id + '"' + (selected[c.id] ? " checked" : "") + ' aria-label="Select ' + esc(c.name) + '"></td><td><div class="nm">' + first + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="sub">' + second + '</div></td><td class="num">' + (c.whatsapp_number ? esc(c.whatsapp_number) : '<span class="muted">—</span>') + "</td><td>" + procNames(c) + "</td><td>" + statusChips(c) + "</td><td>" + assignedCell(c) + "</td><td>" + (c.procedures && c.procedures.indexOf("health") >= 0 ? h : '<span class="muted">—</span>') + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
+  }
+  function listBody(shown, t) {
+    var by = {}, none = []; shown.forEach(function (c) { if (c.holding_id) (by[c.holding_id] = by[c.holding_id] || []).push(c); else none.push(c); });
+    var ids = Object.keys(by).sort(function (x, y) { return (by[x][0].holding_name || "").toLowerCase() < (by[y][0].holding_name || "").toLowerCase() ? -1 : 1; }), out = "";
+    ids.forEach(function (id) {
+      var hh = holdings.filter(function (x) { return String(x.id) === id; })[0] || {}, rows = by[id], open = !collapsed[id], allSel = rows.every(function (c) { return selected[c.id]; });
+      out += '<tr class="grp"><td class="sel"><input type="checkbox" class="grpsel" data-id="' + id + '"' + (allSel ? " checked" : "") + ' aria-label="Select every business in ' + esc(hh.name || "") + '"></td><td colspan="8"><button type="button" class="gtoggle" data-act="togglegroup" data-id="' + id + '" aria-expanded="' + open + '">' + ic(open ? "down" : "chev", "ic s") + '<b>' + esc(rows[0].holding_name) + '</b></button><span class="gmeta">' + (hh.contact_name ? esc(hh.contact_name) + " · " : "") + rows.length + " business" + (rows.length > 1 ? "es" : "") + '</span><a class="gopen" href="#/holdings/' + id + '">Open holding</a></td></tr>';
+      if (open) rows.forEach(function (c) { out += rowHtml(c, true, t); });
+    });
+    if (none.length) { if (ids.length) out += '<tr class="grp plain"><td></td><td colspan="8"><span class="gmeta">Single businesses</span></td></tr>'; none.forEach(function (c) { out += rowHtml(c, false, t); }); }
+    return out;
+  }
   function paintList() {
     var el = document.getElementById("cl"); if (!el) return;
     var rows = listState.rows, t = today(), q = listState.q.toLowerCase();
-    var shown = rows.filter(function (c) { return (!listState.who || (listState.who === "me" ? me && c.assigned_to === me.id : listState.who === "none" ? !c.assigned_to : String(c.assigned_to) === listState.who)) && (!listState.proc || (c.procedures || []).indexOf(listState.proc) >= 0) && (!q || (c.name + " " + c.contact_name + " " + c.email + " " + c.phone + " " + (c.whatsapp_number || "")).toLowerCase().indexOf(q) >= 0); });
+    var shown = rows.filter(function (c) { return (!listState.who || (listState.who === "me" ? me && c.assigned_to === me.id : listState.who === "none" ? !c.assigned_to : String(c.assigned_to) === listState.who)) && (!listState.proc || (c.procedures || []).indexOf(listState.proc) >= 0) && (!q || (c.name + " " + c.contact_name_eff + " " + c.email_eff + " " + c.phone_eff + " " + (c.whatsapp_number || "") + " " + (c.holding_name || "")).toLowerCase().indexOf(q) >= 0); });
     var needs = rows.filter(function (c) { return ["investigating", "requested", "claim"].indexOf(c.access_status) >= 0; }).length;
     var prog = rows.filter(function (c) { return ["gathering", "domain", "submitted"].indexOf(c.verify_status) >= 0; }).length;
     var ver = rows.filter(function (c) { return c.verify_status === "approved"; }).length;
@@ -264,11 +307,7 @@
     html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><select id="af" class="pfilter" aria-label="Filter by assignee"><option value="">Everyone</option><option value="me"' + (listState.who === "me" ? " selected" : "") + '>Assigned to me</option><option value="none"' + (listState.who === "none" ? " selected" : "") + '>Unassigned</option>' + team.map(function (u) { return '<option value="' + u.id + '"' + (listState.who === String(u.id) ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + '</select><select id="pf" class="pfilter" aria-label="Filter by procedure"><option value="">All procedures</option><option value="access"' + (listState.proc === "access" ? " selected" : "") + '>Access recovery</option><option value="verify"' + (listState.proc === "verify" ? " selected" : "") + '>Verification</option><option value="whatsapp"' + (listState.proc === "whatsapp" ? " selected" : "") + '>WhatsApp API</option><option value="wname"' + (listState.proc === "wname" ? " selected" : "") + '>WhatsApp name</option><option value="hader"' + (listState.proc === "hader" ? " selected" : "") + '>Hader prerequisites</option></select><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
     if (!rows.length) html += '<div class="panel empty"><h2>' + (listState.archived ? "No archived clients" : "No clients yet") + "</h2><p>" + (listState.archived ? "Archived clients appear here." : "Add your first client to start tracking their access and verification.") + "</p>" + (listState.archived ? "" : '<button class="btn" data-act="newclient">' + ic("plus") + "New client</button>") + "</div>";
     else if (!shown.length) html += '<div class="panel empty"><h2>No match</h2><p>Nothing matches “' + esc(listState.q) + "”.</p></div>";
-    else html += bulkBar(shown) + '<div class="tablewrap"><table class="clients"><thead><tr><th class="sel"><input type="checkbox" id="selall" aria-label="Select all shown clients"></th><th>Client</th><th>WhatsApp</th><th>Procedure</th><th>Status</th><th>Assigned to</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + shown.map(function (c) {
-      var h = c.health_answered ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " issue" + (c.health_issues > 1 ? "s" : "") + "</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>';
-      var r = c.review_date ? '<span class="' + (c.review_date < t ? "chip bad" : "") + '">' + esc(fmtDate(c.review_date)) + "</span>" : '<span class="muted">Not set</span>';
-      return '<tr class="click" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td class="sel"><input type="checkbox" class="rowsel" data-id="' + c.id + '"' + (selected[c.id] ? " checked" : "") + ' aria-label="Select ' + esc(c.contact_name || c.name) + ' (' + esc(c.name) + ')"></td><td><div class="nm">' + (c.contact_name ? esc(c.contact_name) : '<span class="muted nocontact">No contact person yet</span>') + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="sub">' + esc(c.name) + '</div></td><td class="num">' + (c.whatsapp_number ? esc(c.whatsapp_number) : '<span class="muted">—</span>') + "</td><td>" + procNames(c) + "</td><td>" + statusChips(c) + "</td><td>" + assignedCell(c) + "</td><td>" + (c.procedures && c.procedures.indexOf("health") >= 0 ? h : '<span class="muted">—</span>') + "</td><td>" + r + '</td><td class="muted">' + ago(c.updated_at) + "</td></tr>";
-    }).join("") + "</tbody></table></div>";
+    else html += bulkBar(shown) + '<div class="tablewrap"><table class="clients"><thead><tr><th class="sel"><input type="checkbox" id="selall" aria-label="Select all shown businesses"></th><th>Client</th><th>WhatsApp</th><th>Procedure</th><th>Status</th><th>Assigned to</th><th>Health check</th><th>Next review</th><th>Updated</th></tr></thead><tbody>' + listBody(shown, t) + "</tbody></table></div>";
     var focus = document.activeElement && document.activeElement.id === "sq", pos = focus ? document.activeElement.selectionStart : 0;
     el.innerHTML = html; syncSelAll(); if (focus) { var s = document.getElementById("sq"); s.focus(); s.setSelectionRange(pos, pos); }
   }
@@ -286,7 +325,7 @@
   function paintClient(tab, keep) {
     captureRow();
     var c = cur.client, tl = tabList(); if (!tl.some(function (x) { return x[0] === tab; })) tab = "overview"; curTab = tab; var sy = window.scrollY;
-    var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name, c.assigned_name && "Assigned to " + c.assigned_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1></div><div class="actions"><a class="btn plain sm" href="/report/' + c.id + '" target="_blank" rel="noopener">Export PDF</a><a class="btn plain sm" href="/report/' + c.id + '?view=summary" target="_blank" rel="noopener">One-page summary</a><span id="chips" class="chips">' + headChips() + "</span></div></div>" +
+    var inner = '<a class="back" href="#/clients">' + ic("left") + 'All clients</a><div class="head"><div><p class="eyebrow">' + esc([c.country, c.contact_name_eff, c.assigned_name && "Assigned to " + c.assigned_name].filter(Boolean).join(" · ") || "Client") + "</p><h1>" + esc(c.name) + (c.archived ? ' <span class="chip none">Archived</span>' : "") + '</h1>' + (c.holding_id ? '<p class="holdlink">Part of <a href="#/holdings/' + c.holding_id + '">' + esc(c.holding_name) + "</a></p>" : "") + '</div><div class="actions"><a class="btn plain sm" href="/report/' + c.id + '" target="_blank" rel="noopener">Export PDF</a><a class="btn plain sm" href="/report/' + c.id + '?view=summary" target="_blank" rel="noopener">One-page summary</a><span id="chips" class="chips">' + headChips() + "</span></div></div>" +
       '<div class="tabs" role="tablist">' + tl.map(function (t) { return '<a href="#/clients/' + c.id + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</div>" + '<div id="tab" class="cp">' + T[tab]() + "</div>";
     root.innerHTML = shell("clients", inner); document.querySelectorAll(".pbar i").forEach(function (i) { i.style.width = i.dataset.w + "%"; }); window.scrollTo(0, keep ? sy : 0);
   }
@@ -303,7 +342,7 @@
     var cl = cur.data.client || {}; if (!(cl.submitted && (!cl.acked || cl.acked < cl.submitted))) return "";
     var ticks = 0, s = cl.steps || {}; Object.keys(s).forEach(function (tr) { Object.keys(s[tr]).forEach(function (i) { if (s[tr][i]) ticks++; }); });
     var nf = (cur.files || []).filter(function (f) { return f.by_client; }).length;
-    return '<div class="panel next upd"><span class="lbl">Client update</span><h2>' + esc(cur.client.contact_name || "The client") + " sent an update " + ago(cl.submitted) + '</h2><p class="muted">' + ticks + " step" + (ticks === 1 ? "" : "s") + " ticked, " + nf + " file" + (nf === 1 ? "" : "s") + " uploaded. Check the steps and documents, then mark it as reviewed.</p><button class=\"btn\" data-act=\"ackclient\">Mark as reviewed</button></div>";
+    return '<div class="panel next upd"><span class="lbl">Client update</span><h2>' + esc(cur.client.contact_name_eff || "The client") + " sent an update " + ago(cl.submitted) + '</h2><p class="muted">' + ticks + " step" + (ticks === 1 ? "" : "s") + " ticked, " + nf + " file" + (nf === 1 ? "" : "s") + " uploaded. Check the steps and documents, then mark it as reviewed.</p><button class=\"btn\" data-act=\"ackclient\">Mark as reviewed</button></div>";
   }
   function sharePanel() {
     var s = cur.share, tr = s ? s.tracks : procs();
@@ -322,8 +361,8 @@
         : '<div class="panel next"><span class="lbl">Next action</span><h2>Nothing started yet</h2><p class="muted">Open the procedure and start the first step.</p><div class="toolbar">' + PROC.filter(function (x) { return has(x[0]); }).map(function (x, i) { return '<a class="btn' + (i ? " ghost" : "") + '" href="#/clients/' + c.id + "/" + x[0] + '">' + (x[0] === "health" ? "Run the health check" : "Start " + x[1].toLowerCase()) + "</a>"; }).join("") + "</div></div>";
       var summary = '<div class="summary">' + (has("access") ? '<div class="panel"><span class="lbl">Access recovery</span>' + chip(ACCESS, (d.access || {}).status || "none") + "</div>" : "") + (has("verify") ? '<div class="panel"><span class="lbl">Verification</span>' + chip(VERIFY, (d.verify || {}).status || "not_started") + "</div>" : "") +
         (has("whatsapp") ? '<div class="panel"><span class="lbl">WhatsApp API</span>' + chip(WA, (d.whatsapp || {}).status || "not_started") + ' ' + chip(DNS, (d.whatsapp || {}).dnstatus || "none") + "</div>" : "") + (has("wname") ? '<div class="panel"><span class="lbl">WhatsApp name</span>' + chip(DNS, (d.wname || {}).status || "none") + "</div>" : "") + (has("hader") ? '<div class="panel"><span class="lbl">Hader prerequisites</span>' + chip(HD, (d.hader || {}).status || "not_started") + "</div>" : "") + (has("health") ? '<div class="panel"><span class="lbl">Health check</span>' + (h ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " to fix</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>') + "</div>" : "") + "</div>";
-      var pr = d.profile || {}, miss = []; if (!c.contact_name) miss.push("contact person"); if (!c.whatsapp_number) miss.push("WhatsApp number"); if (!c.phone && !c.email) miss.push("phone or email");
-      var details = '<div class="panel"><h2>Profile</h2>' + kvList([["Business", c.name], ["Legal name", pr.legal], ["Contact person", [c.contact_name, c.contact_role].filter(Boolean).join(", ")], ["WhatsApp number", c.whatsapp_number], ["Phone", c.phone], ["Email", c.email], ["Website", pr.website], ["Country", c.country], ["Next review", c.review_date ? fmtDate(c.review_date) : ""]]) + (miss.length ? '<p class="muted">Missing: ' + esc(miss.join(", ")) + ".</p>" : "") + '<div class="toolbar"><a class="btn' + (miss.length ? "" : " ghost") + '" href="#/clients/' + c.id + '/profile">' + (miss.length ? "Add the missing details" : "Edit profile") + "</a></div></div>";
+      var pr = d.profile || {}, miss = []; if (!c.contact_name_eff) miss.push("contact person"); if (!c.whatsapp_number) miss.push("WhatsApp number"); if (!c.phone_eff && !c.email_eff) miss.push("phone or email");
+      var details = '<div class="panel"><h2>Profile</h2>' + kvList([["Business", c.name], ["Legal name", pr.legal], ["Holding", c.holding_name], ["Contact person", [c.contact_name_eff, c.contact_role_eff].filter(Boolean).join(", ")], ["WhatsApp number", c.whatsapp_number], ["Phone", c.phone_eff], ["Email", c.email_eff], ["Website", pr.website], ["Country", c.country], ["Next review", c.review_date ? fmtDate(c.review_date) : ""]]) + '<div class="field holdfield"><label for="holdsel">Holding</label><select id="holdsel">' + holdingOptions(c.holding_id, true) + "</select></div>" + (miss.length ? '<p class="muted">Missing: ' + esc(miss.join(", ")) + ".</p>" : "") + '<div class="toolbar"><a class="btn' + (miss.length ? "" : " ghost") + '" href="#/clients/' + c.id + '/profile">' + (miss.length ? "Add the missing details" : "Edit profile") + "</a></div></div>";
       var guide = '<div class="panel"><h2>Send the client the guide</h2><p class="muted">A plain-language walkthrough clients can follow themselves, with direct links into Meta.</p><div class="copyrow"><code>' + esc(location.origin + "/guide") + '</code><button class="btn ghost sm" data-act="copyguide">Copy link</button><a class="btn plain sm" href="/guide" target="_blank" rel="noopener">Open ' + ic("ext", "ic s") + "</a></div></div>";
       return updBanner() + assignPanel() + procPanel() + (p.length ? nxt + summary + sharePanel() : "") + details + (p.length ? guide : "");
     },
@@ -351,11 +390,12 @@
     },
     profile: function () {
       var c = cur.client, pr = cur.data.profile || {}, cs = pr.contacts || [];
+      function hp(k) { var h = c.holding_id ? (cur.holding || {}) : null; var v = c.holding_id ? c[{ contact_name: "contact_name_eff", contact_role: "contact_role_eff", phone: "phone_eff", email: "email_eff" }[k]] : ""; return !c[k] && v ? "Same as the holding: " + v : ""; }
       function r(k, label, ty, ph) { return '<div class="field"><label for="p_' + k + '">' + label + '</label><input id="p_' + k + '" type="' + (ty || "text") + '" data-o="' + k + '" value="' + esc(c[k] || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></div>"; }
       return '<div class="head head-s"><span class="muted small">Changes save automatically.</span><span class="saved" id="saved" role="status"></span></div>' +
         '<div class="panel"><h2>Business</h2><div class="grid2">' + r("name", "Business name") + tx("profile", "legal", "Legal name (as on the registration)") + tx("profile", "website", "Website") + r("country", "Country") + "</div>" + tx("profile", "address", "Address") + r("review_date", "Next review date", "date") + "</div>" +
         '<div class="panel"><h2>WhatsApp</h2><div class="grid2">' + r("whatsapp_number", "WhatsApp number", "text", "+961 …") + '</div><p class="muted small">The WhatsApp pages and the client’s own page start from this number.</p></div>' +
-        '<div class="panel"><h2>Main contact</h2><div class="grid2">' + r("contact_name", "Contact person") + r("contact_role", "Their role") + r("phone", "Phone") + r("email", "Email", "email") + "</div></div>" +
+        '<div class="panel"><h2>Main contact</h2><div class="grid2">' + r("contact_name", "Contact person", "text", hp("contact_name")) + r("contact_role", "Their role", "text", hp("contact_role")) + r("phone", "Phone", "text", hp("phone")) + r("email", "Email", "email", hp("email")) + "</div></div>" +
         '<div class="panel"><h2>Other contacts</h2><p class="muted">For example someone in accounting or operations.</p>' + (cs.length ? '<div class="tablewrap"><table class="mini"><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th></th></tr></thead><tbody>' + cs.map(function (x, i) { var k = "contacts." + i + "."; return '<tr><td><input type="text" aria-label="Name" data-s="profile" data-k="' + k + 'name" value="' + esc(x.name || "") + '"></td><td><input type="text" aria-label="Role" data-s="profile" data-k="' + k + 'role" value="' + esc(x.role || "") + '"></td><td><input type="text" aria-label="Phone" data-s="profile" data-k="' + k + 'phone" value="' + esc(x.phone || "") + '"></td><td><input type="text" aria-label="Email" data-s="profile" data-k="' + k + 'email" value="' + esc(x.email || "") + '"></td><td><button class="btn plain sm" data-act="delcontact" data-i="' + i + '" aria-label="Remove contact">' + ic("x", "ic s") + "</button></td></tr>"; }).join("") + "</tbody></table></div>" : "") + '<p><button class="btn ghost sm" data-act="addcontact">' + ic("plus", "ic s") + "Add contact</button></p></div>" +
         '<div class="panel"><h2>Notes</h2><div class="field"><textarea id="p_notes" aria-label="Notes" data-o="notes">' + esc(c.notes || "") + '</textarea></div><div class="toolbar"><button class="btn danger" data-act="archive">' + (c.archived ? "Restore client" : "Archive client") + "</button></div></div>";
     },
@@ -366,6 +406,17 @@
         '<div class="panel"><h2>Where things stand</h2><div class="grid2">' + sel("hader", "status", "Status", HD) + tx("hader", "tenant", "Hader tenant (name or link)") + "</div>" + ta("hader", "notes", "Notes") + "</div>" +
         '<div class="panel"><h2>Business name check</h2><p class="muted">Copy each name exactly as it appears. The check is strict: any difference, even a capital letter or a space, counts as a mismatch.</p><div class="grid2">' + f2("portfolio", "Business name on the business portfolio", vd.name) + f2("wa", "Business name on WhatsApp") + '</div><div id="cmpres">' + window.NameCheck.compareHtml(window.NameCheck.compare(h.portfolio != null && h.portfolio !== "" ? h.portfolio : vd.name, h.wa)) + "</div></div>" +
         '<div class="panel"><h2>Guided steps</h2>' + progress("hader") + TRACKS.hader.steps.map(function (s, i) { return stepCard("hader", i); }).join("") + "</div>";
+    },
+    "hader-whatsapp": function () {
+      var c = cur.client, h = cur.data.hader || {}, vd = (cur.data.verify || {}).details || {}, portfolio = h.portfolio != null && h.portfolio !== "" ? h.portfolio : vd.name;
+      function r(k, label, ty, ph) { return '<div class="field"><label for="w_' + k + '">' + label + '</label><input id="w_' + k + '" type="' + (ty || "text") + '" data-o="' + k + '" value="' + esc(c[k] || "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></div>"; }
+      var qr = sst("hader", 3);
+      return banner("chat", "WhatsApp for Hader", "The client’s WhatsApp number and business name, and whether their WhatsApp is connected to Hader.") + savedBar() +
+        '<div class="panel"><h2>WhatsApp details</h2><div class="grid2">' + r("whatsapp_number", "WhatsApp number", "text", "+961 …") +
+        '<div class="field"><label for="f_hwa2">Business name on WhatsApp</label><input type="text" id="f_hwa2" data-s="hader" data-k="wa" value="' + esc(h.wa || "") + '"></div></div>' +
+        '<p class="small muted">Business name on the business portfolio: <b>' + esc(portfolio || "not entered yet") + '</b>. Enter it on the Hader prerequisites tab or under Verification.</p><div id="cmpres">' + window.NameCheck.compareHtml(window.NameCheck.compare(portfolio, h.wa)) + "</div></div>" +
+        '<div class="panel"><h2>Connection to Hader</h2><div class="grid2">' + sel("hader", "connection", "Status", HCON) + '<div class="field"><label for="f_hco">Connected on</label><input type="date" id="f_hco" data-s="hader" data-k="connectedOn" value="' + esc(h.connectedOn || "") + '"></div></div>' + tx("hader", "tenant", "Hader tenant (name or link)") + ta("hader", "wnotes", "Notes") +
+        '<p class="muted small">Connecting means scanning the QR code on the client’s WhatsApp. Starting or finishing that step on the Hader prerequisites tab updates this status for you. QR step: <b>' + ({ todo: "not started", active: "in progress", done: "done", skip: "skipped" }[qr]) + '</b>. <a href="#/clients/' + c.id + '/hader">Open the Hader steps</a></p></div>';
     },
     whatsapp: function () {
       var w = cur.data.whatsapp || {}, vd = (cur.data.verify || {}).details || {};
@@ -423,9 +474,9 @@
     els.forEach(function (i) { body[i.dataset.o] = i.value; });
     return api("PATCH", "/api/clients/" + cur.client.id, body).then(function (r) { cur.client = r.client; setSaved("All changes saved"); }).catch(function (e) { rowDirty = true; setSaved("Couldn’t save: " + e.message, true); });
   }
-  function flushAll() { return Promise.all(Object.keys(dirty).map(flush).concat(rowDirty ? [flushRow()] : [])); }
+  function flushAll() { return Promise.all(Object.keys(dirty).map(flush).concat(rowDirty ? [flushRow()] : []).concat(holdDirty ? [flushHolding()] : [])); }
   document.addEventListener("visibilitychange", function () { if (document.hidden) flushAll(); });
-  window.addEventListener("beforeunload", function (e) { if (Object.keys(dirty).length || rowDirty) { flushAll(); e.preventDefault(); } });
+  window.addEventListener("beforeunload", function (e) { if (Object.keys(dirty).length || rowDirty || holdDirty) { flushAll(); e.preventDefault(); } });
 
   /* ---------- team + account ---------- */
   var teamCounts = {};
@@ -460,12 +511,16 @@
     if (t.id === "imp_text" || t.id === "imp_proc" || t.id === "imp_cn") { importPreview(); return; }
     if (t.id === "af") { listState.who = t.value; paintList(); return; }
     if (t.id === "pf") { listState.proc = t.value; paintList(); return; }
+    if (t.dataset && t.dataset.hf) { holdDirty = true; setSaved("Saving…"); clearTimeout(holdT); holdT = setTimeout(flushHolding, 700); return; }
     if (t.dataset && t.dataset.o && cur) { touchRow(); return; }
     if (t.dataset && t.dataset.s && t.type !== "checkbox" && t.type !== "radio") { var d = cur.data; d[t.dataset.s] = d[t.dataset.s] || {}; setPath(d[t.dataset.s], t.dataset.k, t.value); touch(t.dataset.s); if ((t.dataset.s === "whatsapp" || t.dataset.s === "wname") && /^(display|legal|site)$/.test(t.dataset.k)) ncUpdate(t.dataset.s); if (t.dataset.s === "hader" && /^(portfolio|wa)$/.test(t.dataset.k)) cmpUpdate(); }
   });
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "bulk_to") { listState.bulkTo = t.value; return; }
+    if (t.id === "bulk_h") { listState.bulkH = t.value; return; }
+    if (t.id === "holdsel") { api("PATCH", "/api/clients/" + cur.client.id, { holding_id: t.value ? Number(t.value) : null }).then(function () { return api("GET", "/api/clients/" + cur.client.id); }).then(function (r) { cur = r; paintClient("overview", true); toast(r.client.holding_id ? "Added to " + r.client.holding_name : "Removed from the holding"); }).catch(function (x) { toast(x.message); }); return; }
+    if (t.classList && t.classList.contains("grpsel")) { listState.rows.filter(function (c) { return String(c.holding_id) === t.dataset.id && listState.shownIds.indexOf(c.id) >= 0; }).forEach(function (c) { if (t.checked) selected[c.id] = true; else delete selected[c.id]; }); paintList(); return; }
     if (t.id === "selall") { listState.shownIds.forEach(function (id) { if (t.checked) selected[id] = true; else delete selected[id]; }); paintList(); return; }
     if (t.classList && t.classList.contains("rowsel")) { if (t.checked) selected[t.dataset.id] = true; else delete selected[t.dataset.id]; paintList(); return; }
     if (t.id === "assign") { setAssignee(t.value ? Number(t.value) : null); return; }
@@ -483,24 +538,46 @@
     var fail = function (x) { toast(x.message); };
     if (act === "logout") { flushAll().then(function () { return api("POST", "/api/logout"); }).catch(function () {}).then(function () { me = null; cur = null; showLogin(); }); }
     else if (act === "togglearch") { listState.archived = !listState.archived; loadList(); }
-    else if (act === "newclient") {
-      var rd = new Date(); rd.setMonth(rd.getMonth() + 6);
-      openModal("<h2>New client</h2><div id=\"me\"></div>" + mf("nc_name", "Business name", "text", "", "required") + '<div class="grid2">' + mf("nc_contact", "Contact person") + mf("nc_role", "Their role") + mf("nc_phone", "Phone") + mf("nc_wa", "WhatsApp number") + mf("nc_email", "Email", "email") + mf("nc_country", "Country") + '<div class="field"><label for="nc_assign">Assigned to</label><select id="nc_assign">' + teamOptions(me.id) + "</select></div>" + mf("nc_review", "Next review date", "date", rd.toISOString().slice(0, 10)) + '</div><div class="lbl">What does this client need?</div>' + procSelector("nc", []) + '<div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" data-act="createclient">Create client</button></div>');
-    }
+    else if (act === "newclient") { openNewClient(null); }
     else if (act === "createclient") {
-      api("POST", "/api/clients", { name: $id("nc_name").value, contact_name: $id("nc_contact").value, contact_role: $id("nc_role").value, phone: $id("nc_phone").value, whatsapp_number: $id("nc_wa").value, email: $id("nc_email").value, country: $id("nc_country").value, review_date: $id("nc_review").value, procedures: readProcs("nc"), assigned_to: $id("nc_assign").value ? Number($id("nc_assign").value) : null })
+      api("POST", "/api/clients", { name: $id("nc_name").value, contact_name: $id("nc_contact").value, contact_role: $id("nc_role").value, phone: $id("nc_phone").value, whatsapp_number: $id("nc_wa").value, email: $id("nc_email").value, country: $id("nc_country").value, review_date: $id("nc_review").value, procedures: readProcs("nc"), assigned_to: $id("nc_assign").value ? Number($id("nc_assign").value) : null, holding_id: $id("nc_hold").value ? Number($id("nc_hold").value) : null })
         .then(function (r) { closeModal(); cur = null; location.hash = "#/clients/" + r.client.id + "/profile"; }).catch(function (x) { $id("me").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
     }
     else if (act === "closemodal") closeModal();
     else if (act === "importclients") {
-      openModal('<h2>Import clients</h2><p class="muted">Paste one client per line, or copy rows from a spreadsheet. Use this order: <b>Business name | Contact | Procedure | Notes | WhatsApp number</b>. Everything after the name is optional. Procedures: access, verification, whatsapp, name, hader, health (separate several with commas).</p><div class="field"><label for="imp_text">Clients</label><textarea id="imp_text" rows="7" placeholder="Wooden Bakery | Jana | access | Facebook access recovery"></textarea></div><div class="grid2"><div class="field"><label for="imp_proc">Procedure when a line has none</label><select id="imp_proc">' + PROC.map(function (x, i) { return '<option value="' + x[0] + '"' + (x[0] === "verify" ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></div><div class="field"><label for="imp_assign">Assigned to</label><select id="imp_assign">' + teamOptions(me.id) + '</select></div></div><h3 class="sub2">Same contact for every client (optional)</h3><div class="grid2"><div class="field"><label for="imp_cn">Contact person</label><input type="text" id="imp_cn"></div><div class="field"><label for="imp_cr">Their role</label><input type="text" id="imp_cr"></div><div class="field"><label for="imp_ph">Phone</label><input type="text" id="imp_ph"></div><div class="field"><label for="imp_em">Email</label><input type="email" id="imp_em"></div><div class="field"><label for="imp_co">Country</label><input type="text" id="imp_co"></div></div><div id="imp_prev"><p class="muted small">Nothing to import yet.</p></div><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" id="imp_go" data-act="importgo" disabled>Import</button></div>');
+      openModal('<h2>Import clients</h2><p class="muted">Paste one client per line, or copy rows from a spreadsheet. Use this order: <b>Business name | Contact | Procedure | Notes | WhatsApp number</b>. Everything after the name is optional. Procedures: access, verification, whatsapp, name, hader, health (separate several with commas).</p><div class="field"><label for="imp_text">Clients</label><textarea id="imp_text" rows="7" placeholder="Wooden Bakery | Jana | access | Facebook access recovery"></textarea></div><div class="grid2"><div class="field"><label for="imp_proc">Procedure when a line has none</label><select id="imp_proc">' + PROC.map(function (x, i) { return '<option value="' + x[0] + '"' + (x[0] === "verify" ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></div><div class="field"><label for="imp_assign">Assigned to</label><select id="imp_assign">' + teamOptions(me.id) + '</select></div></div><div class="field"><label for="imp_hold">Holding (optional)</label><input type="text" id="imp_hold" list="imp_hlist" placeholder="e.g. Burj on Bay"><datalist id="imp_hlist">' + holdings.map(function (h) { return '<option value="' + esc(h.name) + '">'; }).join("") + '</datalist></div><p class="muted small">With a holding, the contact below is saved once on the holding and every business shares it. Without one, it is copied onto each client.</p><h3 class="sub2">Same contact for every client (optional)</h3><div class="grid2"><div class="field"><label for="imp_cn">Contact person</label><input type="text" id="imp_cn"></div><div class="field"><label for="imp_cr">Their role</label><input type="text" id="imp_cr"></div><div class="field"><label for="imp_ph">Phone</label><input type="text" id="imp_ph"></div><div class="field"><label for="imp_em">Email</label><input type="email" id="imp_em"></div><div class="field"><label for="imp_co">Country</label><input type="text" id="imp_co"></div></div><div id="imp_prev"><p class="muted small">Nothing to import yet.</p></div><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" id="imp_go" data-act="importgo" disabled>Import</button></div>');
     }
     else if (act === "importgo") {
       var rows3 = parseImport($id("imp_text").value, $id("imp_proc").value).filter(function (r) { return r.ok; }), owner = $id("imp_assign").value ? Number($id("imp_assign").value) : null, rd = new Date(); rd.setMonth(rd.getMonth() + 6);
-      b.disabled = true; var made = 0, chain = Promise.resolve();
-      rows3.forEach(function (r) { chain = chain.then(function () { return api("POST", "/api/clients", { name: r.name, contact_name: r.contact || $id("imp_cn").value, contact_role: $id("imp_cr").value, phone: $id("imp_ph").value, email: $id("imp_em").value, country: $id("imp_co").value, notes: r.notes, whatsapp_number: r.wa, procedures: r.procs, assigned_to: owner, review_date: rd.toISOString().slice(0, 10) }).then(function () { made++; }); }); });
-      chain.then(function () { closeModal(); toast(made + " client" + (made === 1 ? "" : "s") + " imported"); loadList(); }).catch(function (x) { toast(x.message + (made ? " (" + made + " imported before the problem)" : "")); b.disabled = false; loadList(); });
+      b.disabled = true; var made = 0, chain = Promise.resolve(), hname = $id("imp_hold").value.trim(), hid = null;
+      if (hname) chain = chain.then(function () {
+        var ex = holdings.filter(function (h) { return h.name.toLowerCase() === hname.toLowerCase(); })[0];
+        if (ex) { hid = ex.id; return; }
+        return api("POST", "/api/holdings", { name: hname, contact_name: $id("imp_cn").value, contact_role: $id("imp_cr").value, phone: $id("imp_ph").value, email: $id("imp_em").value }).then(function (r) { hid = r.holding.id; });
+      });
+      rows3.forEach(function (r) { chain = chain.then(function () { return api("POST", "/api/clients", { name: r.name, holding_id: hid, contact_name: r.contact || (hname ? "" : $id("imp_cn").value), contact_role: hname ? "" : $id("imp_cr").value, phone: hname ? "" : $id("imp_ph").value, email: hname ? "" : $id("imp_em").value, country: $id("imp_co").value, notes: r.notes, whatsapp_number: r.wa, procedures: r.procs, assigned_to: owner, review_date: rd.toISOString().slice(0, 10) }).then(function () { made++; }); }); });
+      chain.then(function () { closeModal(); toast(made + " client" + (made === 1 ? "" : "s") + " imported"); return loadHoldings().then(loadList); }).catch(function (x) { toast(x.message + (made ? " (" + made + " imported before the problem)" : "")); b.disabled = false; loadList(); });
     }
+    else if (act === "togglegroup") { collapsed[b.dataset.id] = !collapsed[b.dataset.id]; paintList(); }
+    else if (act === "newholding" || (act === "bulkgroup" && listState.bulkH === "new")) {
+      var bulk = act === "bulkgroup", src = bulk ? (listState.rows.filter(function (c) { return selected[c.id]; })[0] || {}) : {};
+      if (bulk && !Object.keys(selected).length) return;
+      openModal('<h2>New holding</h2><p class="muted">A holding is one contact or company that owns several businesses. Each business stays its own client.</p><div id="me"></div>' + mf("hd_name", "Holding name", "text", "", "required") + '<div class="grid2">' + mf("hd_cn", "Contact person", "text", src.contact_name_eff || "") + mf("hd_cr", "Their role", "text", src.contact_role_eff || "") + mf("hd_ph", "Phone", "text", src.phone_eff || "") + mf("hd_em", "Email", "email", src.email_eff || "") + '</div><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn" data-act="createholding" data-bulk="' + (bulk ? 1 : 0) + '">Create holding</button></div>');
+    }
+    else if (act === "createholding") {
+      api("POST", "/api/holdings", { name: $id("hd_name").value, contact_name: $id("hd_cn").value, contact_role: $id("hd_cr").value, phone: $id("hd_ph").value, email: $id("hd_em").value }).then(function (r) {
+        if (b.dataset.bulk === "1") return api("POST", "/api/clients/bulk-holding", { ids: Object.keys(selected).map(Number), holding_id: r.holding.id }).then(function (x) { closeModal(); selected = {}; listState.bulkH = ""; toast(x.changed + " business" + (x.changed === 1 ? "" : "es") + " grouped under " + r.holding.name); return loadHoldings().then(loadList); });
+        closeModal(); location.hash = "#/holdings/" + r.holding.id;
+      }).catch(function (x) { $id("me").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
+    }
+    else if (act === "bulkgroup") {
+      var gi = Object.keys(selected).map(Number); if (!gi.length) return; if (!listState.bulkH) { toast("Choose a holding."); return; }
+      api("POST", "/api/clients/bulk-holding", { ids: gi, holding_id: listState.bulkH === "none" ? null : Number(listState.bulkH) }).then(function (x) { selected = {}; listState.bulkH = ""; toast(x.changed + " business" + (x.changed === 1 ? "" : "es") + (x.changed ? " updated" : ", nothing to change")); return loadHoldings().then(loadList); }).catch(function (x) { toast(x.message); });
+    }
+    else if (act === "holdaddbiz") { openNewClient(Number(b.dataset.id)); }
+    else if (act === "holdremove") { api("PATCH", "/api/clients/" + b.dataset.id, { holding_id: null }).then(function () { toast("Removed from the holding"); return loadHoldings().then(function () { viewHolding(curHoldingId); }); }).catch(function (x) { toast(x.message); }); }
+    else if (act === "holdattach") { var sv = $id("hold_attach").value; if (!sv) { toast("Choose a business to add."); return; } api("PATCH", "/api/clients/" + sv, { holding_id: curHoldingId }).then(function () { toast("Added to the holding"); return loadHoldings().then(function () { viewHolding(curHoldingId); }); }).catch(function (x) { toast(x.message); }); }
+    else if (act === "holddelete") { api("DELETE", "/api/holdings/" + curHoldingId).then(function () { toast("Holding deleted"); location.hash = "#/clients"; }).catch(function (x) { toast(x.message); }); }
     else if (act === "bulkclear") { selected = {}; paintList(); }
     else if (act === "bulkapply") {
       var ids = Object.keys(selected).map(Number); if (!ids.length) return; if (!listState.bulkTo) { toast("Choose who to assign them to."); return; }
@@ -645,6 +722,8 @@
       var all = TRACKS.access.steps.every(function (_, k) { var s = sst("access", k); return s === "done" || s === "skip"; }); if (all) next = "recovered";
     } else if (tr === "hader") {
       var sd = function (k) { var s = sst("hader", k); return s === "done" || s === "skip"; };
+      if (i === 3 && to === "active" && (d.connection || "not_connected") === "not_connected") d.connection = "waiting";
+      if (i === 3 && to === "done") { d.connection = "connected"; if (!d.connectedOn) d.connectedOn = today(); }
       if (to === "active" && st === "not_started") next = "checking";
       if (sd(0) && sd(1) && (st === "not_started" || st === "checking")) next = "ready";
       if (TRACKS.hader.steps.every(function (_, k) { return sd(k); })) next = "connected";
@@ -674,9 +753,10 @@
     var parts = (location.hash.replace(/^#\/?/, "") || "clients").split("/");
     flushAll();
     if (parts[0] === "clients" && parts[1]) viewClient(parts[1], parts[2]);
+    else if (parts[0] === "holdings" && parts[1]) viewHolding(parts[1]);
     else { cur = null; if (parts[0] === "team") viewTeam(); else if (parts[0] === "account") viewAccount(); else viewClients(); }
     var main = document.getElementById("main"); if (main && parts[0] !== "clients") window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
-  api("GET", "/api/me").then(function (r) { me = r.user; return loadTeam().then(route); }).catch(function () { showLogin(); });
+  api("GET", "/api/me").then(function (r) { me = r.user; return Promise.all([loadTeam(), loadHoldings()]).then(route); }).catch(function () { showLogin(); });
 })();

@@ -55,7 +55,7 @@ Every client is created with one or more procedures, each a card you can tick in
 
 ## Hader onboarding prerequisites procedure
 
-For the WhatsApp **coexistence** route only two things must be true: the user has full access to the client's business portfolio, and the exact same business name is used on WhatsApp. This procedure checks those two things, then **creates the Hader tenant** and **connects the client's WhatsApp to Hader by scanning a QR code** on their phone. It has a status (not started, checking prerequisites, ready to connect, connected to Hader, blocked), a place to record the tenant, and a strict name comparison: the business portfolio name and the WhatsApp business name must match exactly, and any difference in spelling, spacing, capitals or punctuation is shown as a mismatch. It is also on the client link, where the client types both names and sees the result at once.
+For the WhatsApp **coexistence** route only two things must be true: the user has full access to the client's business portfolio, and the exact same business name is used on WhatsApp. This procedure checks those two things, then **creates the Hader tenant** and **connects the client's WhatsApp to Hader by scanning a QR code** on their phone. It has a status (not started, checking prerequisites, ready to connect, connected to Hader, blocked), a place to record the tenant, and a strict name comparison: the business portfolio name and the WhatsApp business name must match exactly, and any difference in spelling, spacing, capitals or punctuation is shown as a mismatch. The **Hader WhatsApp** tab shows the client's WhatsApp number, the business name on WhatsApp (with the exact-match check) and a **connection status** (not connected, waiting for QR scan, connected, problem) that follows the QR step automatically. It is also on the client link, where the client types both names and sees the result at once.
 
 ## WhatsApp name verification procedure
 
@@ -86,3 +86,13 @@ Team members can attach files (PDF, JPG, PNG, WEBP, HEIC, DOCX, XLSX, up to 10 M
 - The session cookie is HttpOnly and SameSite=Strict. Changes need a custom header and a same-origin request.
 - The portal sends a strict Content-Security-Policy. All content is escaped before display.
 - Team members can see and edit every client. Only admins manage the team.
+
+## Holdings (one contact, several businesses)
+
+Some contacts own several businesses. Create a **holding** (list → *New holding*), then put businesses under it. Every business stays its own client: its own procedures, statuses, WhatsApp number, files, assignee and Hader setup. The holding only carries the shared contact (person, role, phone, email) and a group in the list.
+
+- A business with no contact of its own shows the holding's contact ("Same as the holding…"); anything you type on the business overrides it.
+- In the list, select businesses and use **Group under…** to move many at once (or *New holding…* / *Remove from holding*).
+- Open a holding (`#/holdings/ID`) to edit the shared contact, add or remove businesses. A holding can be deleted only when it has no businesses.
+- *Import clients* has a **Holding** field: it creates (or reuses) the holding with the shared contact and puts every imported business under it.
+- PDF reports show the holding and the effective contact.

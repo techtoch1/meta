@@ -33,11 +33,17 @@ export function openDb(file) {
       mime TEXT NOT NULL, size INTEGER NOT NULL, stored TEXT NOT NULL, user_id INTEGER REFERENCES users(id), at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS files_client ON files(client_id);
+    CREATE TABLE IF NOT EXISTS holdings (
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, contact_name TEXT NOT NULL DEFAULT '', contact_role TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+      created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
   `);
   const addCol = (table, col, def) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); };
   addCol("files", "by_client", "INTEGER NOT NULL DEFAULT 0");
   addCol("clients", "procedures", "TEXT");
   addCol("clients", "assigned_to", "INTEGER");
+  addCol("clients", "holding_id", "INTEGER");
   addCol("clients", "whatsapp_number", "TEXT NOT NULL DEFAULT ''");
   addCol("clients", "share_token", "TEXT"); addCol("clients", "share_expires", "TEXT"); addCol("clients", "share_tracks", "TEXT"); addCol("clients", "share_seen", "TEXT");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS clients_share ON clients(share_token) WHERE share_token IS NOT NULL");

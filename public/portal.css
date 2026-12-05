@@ -261,3 +261,11 @@ th.sel, td.sel { width: 40px; padding-right: 0; } .sel input { width: 18px; heig
 tr.click td .sub { color: var(--text); font-size: 14px; }
 
 table.clients { min-width: 1040px; } table.clients td:nth-child(2) { min-width: 250px; } table.clients td:nth-child(4) { min-width: 170px; }
+
+/* ---------- holdings ---------- */
+tr.grp td { background: var(--tint); border-bottom: 1px solid var(--border); padding-top: 9px; padding-bottom: 9px; } tr.grp.plain td { background: var(--row); }
+.gtoggle { font: inherit; background: none; border: 0; color: var(--heading); display: inline-flex; gap: 8px; align-items: center; cursor: pointer; padding: 4px 0; min-height: 32px; } .gtoggle b { font-size: 15px; }
+.gmeta { color: var(--muted); font-size: 14px; margin-left: 12px; } .gopen { margin-left: 14px; font-size: 14px; font-weight: 600; }
+tr.child td:nth-child(2) { padding-left: 30px; } tr.child td:first-child { border-left: 3px solid var(--accent); }
+.bulkbar .bsep { width: 1px; align-self: stretch; background: var(--accent); opacity: .35; margin: 0 4px; }
+.holdlink { margin: 4px 0 0; color: var(--muted); font-size: 14px; }

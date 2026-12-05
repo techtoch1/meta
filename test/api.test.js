@@ -305,6 +305,7 @@ test("hader onboarding prerequisites: own procedure, limited client fields", asy
   const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
   const id = (await call(base, "POST", "/api/clients", { name: "Hader Co", procedures: ["hader"] }, c)).json.client.id;
   assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hader`, { status: "maybe" }, c)).status, 400);
+  assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hader`, { connection: "teleported" }, c)).status, 400);
   assert.equal((await call(base, "PUT", `/api/clients/${id}/data/hader`, { status: "checking", portfolio: "Hader Co SAL", wa: "Hader Co SAL" }, c)).status, 200);
   const sh = (await call(base, "POST", `/api/clients/${id}/share`, { tracks: ["hader", "verify"] }, c)).json.share; assert.deepEqual(sh.tracks, ["hader"]);
   assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "hader.wa": "Hader Co", "client.steps.hader.0": true } })).status, 200);
@@ -342,4 +343,34 @@ test("business profile: extra details and contacts are kept internal", async () 
   const view = JSON.stringify((await pub(base, sh.token, "GET", "")).json);
   assert.ok(!view.includes("Nicolas") && !view.includes("Prof Company SAL") && !view.includes("Hamra"));       // never shown on the client page
   assert.equal((await pub(base, sh.token, "POST", "/save", { set: { "profile.legal": "x" } })).status, 400);   // and not writable from it
+});
+
+test("holdings: businesses grouped under one contact, each still its own client", async () => {
+  const { server, base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  assert.equal((await call(base, "POST", "/api/holdings", { name: " " }, c)).status, 400);
+  const h = (await call(base, "POST", "/api/holdings", { name: "Burj on Bay", contact_name: "Edgard Broummana", contact_role: "Consultant", phone: "+961 3 786 708", email: "e@x.com" }, c)).json.holding;
+  assert.equal((await call(base, "POST", "/api/holdings", { name: "burj ON bay" }, c)).status, 400);        // no duplicates, ignoring case
+  const mk = async (n, extra = {}) => (await call(base, "POST", "/api/clients", { name: n, procedures: ["verify"], ...extra }, c)).json.client;
+  const hotel = await mk("Hotel", { holding_id: h.id }), outlet = await mk("Outlet"), solo = await mk("Solo Co");
+  assert.equal(hotel.holding_name, "Burj on Bay"); assert.equal(hotel.contact_name, ""); assert.equal(hotel.contact_name_eff, "Edgard Broummana");   // inherits the contact
+  assert.equal((await call(base, "POST", "/api/clients", { name: "Bad", procedures: ["verify"], holding_id: 999 }, c)).status, 400);
+  // own contact details override the holding's
+  const own = (await call(base, "PATCH", `/api/clients/${hotel.id}`, { contact_name: "Someone Else" }, c)).json.client; assert.equal(own.contact_name_eff, "Someone Else");
+  await call(base, "PATCH", `/api/clients/${hotel.id}`, { contact_name: "" }, c);
+  // bulk grouping
+  assert.equal((await call(base, "POST", "/api/clients/bulk-holding", { ids: [outlet.id] }, c)).status, 400);
+  assert.deepEqual((await call(base, "POST", "/api/clients/bulk-holding", { ids: [hotel.id, outlet.id, 9999], holding_id: h.id }, c)).json, { changed: 1, unchanged: 1, missing: 1 });
+  const one = (await call(base, "GET", `/api/holdings/${h.id}`, null, c)).json; assert.deepEqual(one.businesses.map((b) => b.name).sort(), ["Hotel", "Outlet"]); assert.equal(one.holding.businesses, 2);
+  assert.equal((await call(base, "GET", "/api/holdings", null, c)).json.holdings[0].businesses, 2);
+  const acts = (await call(base, "GET", `/api/clients/${outlet.id}`, null, c)).json.activity.map((a) => a.text); assert.ok(acts.includes("Added to holding Burj on Bay"));
+  // updating the holding's contact flows to its businesses
+  await call(base, "PATCH", `/api/holdings/${h.id}`, { contact_name: "Edgard B." }, c);
+  assert.equal((await call(base, "GET", `/api/clients/${outlet.id}`, null, c)).json.client.contact_name_eff, "Edgard B.");
+  // can't delete a holding that still has businesses; removing them first allows it
+  assert.equal((await call(base, "DELETE", `/api/holdings/${h.id}`, null, c)).status, 400);
+  await call(base, "POST", "/api/clients/bulk-holding", { ids: [hotel.id, outlet.id], holding_id: null }, c);
+  assert.equal((await call(base, "GET", `/api/clients/${hotel.id}`, null, c)).json.client.holding_id, null);
+  assert.equal((await call(base, "DELETE", `/api/holdings/${h.id}`, null, c)).status, 200);
+  assert.equal((await call(base, "GET", "/api/holdings", null)).status, 401);
 });
