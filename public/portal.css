@@ -260,7 +260,7 @@ th.sel, td.sel { width: 40px; padding-right: 0; } .sel input { width: 18px; heig
 .nocontact { font-weight: 400; font-style: italic; } td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.click td .sub { color: var(--text); font-size: 14px; }
 
-table.clients { min-width: 1040px; } table.clients td:nth-child(2) { min-width: 250px; } table.clients td:nth-child(4) { min-width: 170px; }
+table.clients { min-width: 900px; } table.clients td:nth-child(2) { min-width: 190px; } table.clients td:nth-child(4) { min-width: 140px; }
 
 /* ---------- holdings ---------- */
 tr.grp td { background: var(--tint); border-bottom: 1px solid var(--border); padding-top: 9px; padding-bottom: 9px; } tr.grp.plain td { background: var(--row); }
@@ -269,3 +269,10 @@ tr.grp td { background: var(--tint); border-bottom: 1px solid var(--border); pad
 tr.child td:nth-child(2) { padding-left: 30px; } tr.child td:first-child { border-left: 3px solid var(--accent); }
 .bulkbar .bsep { width: 1px; align-self: stretch; background: var(--accent); opacity: .35; margin: 0 4px; }
 .holdlink { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+table.clients td, table.clients th { padding-left: 10px; padding-right: 10px; } table.clients td { padding-top: 9px; padding-bottom: 9px; }
+table.clients td:nth-child(6), table.clients td:nth-child(7) { white-space: nowrap; } table.clients td:nth-child(5) .chip { margin: 1px 2px 1px 0; }
+tr.child td { padding-top: 7px; padding-bottom: 7px; } tr.child td:nth-child(2) { padding-left: 22px; }
+table.clients td, table.clients th { padding-left: 8px; padding-right: 8px; } table.clients td.sel, table.clients th.sel { width: 1%; padding-left: 12px; padding-right: 4px; }
+table.clients td.num { font-size: 14px; } table.clients td .chip { font-size: 13px; padding-left: 8px; padding-right: 8px; }
+tr.grp td[colspan] { max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
