@@ -245,17 +245,15 @@ details.help[open] summary { margin-bottom: 8px; }
         { t: "Try to find who the current admin is", d: "Ask former staff, old agencies and your web developer. Search your company email for old messages from facebookmail.com about Page roles." },
         { t: "Try asking for access first", d: "Send a request from your own business account. Any active admin receives it.", path: ["Business settings", "Accounts", "Pages", "Add", "Request access"] },
         { t: "Prepare the owner’s Facebook profile", d: "The claim must come from the owner or an authorised person, with their real name, two-step login on, and no restrictions. Aligned can prepare everything, but we can’t submit it for you: Meta only accepts it from you." },
-        { t: "Collect the documents below", d: "Names and addresses must be identical on every document, down to the spelling." },
         { t: "Submit the claim to Meta support", d: "Include your IDs and a short explanation of what happened. Aligned will give you the exact text to paste." },
         { t: "Follow up until it is resolved", d: "Tickets are often closed automatically. Reopen them, and keep a note of every ticket number and date." },
         { t: "Lock it down once you are back in", d: "Add a backup admin, turn on two-step login, and move the Page into your company’s business account." }
-      ], docs: true,
+      ],
       warn: "Never pay anyone who promises to “recover” your Page for a fee, or who asks for your password or a code. Only Meta can give a Page back, and these offers are almost always scams." },
     r_hacked: { tone: "bad", icon: "warn", title: "Your account looks hacked or locked", lead: "Act calmly and use only Meta’s official routes.",
       steps: [
         { t: "Secure your email first", d: "Change the password on the email address linked to Facebook. Hackers often use it to reset everything." },
         { t: "Use Meta’s official recovery page", d: "Follow the screens and use the email or phone number you used before.", link: ["Open Meta’s recovery page", "https://www.facebook.com/hacked"] },
-        { t: "Gather your documents", d: "If Meta asks for proof, you will need your ID and your company papers.", go: ["See the document list", "#access/r_claim"] },
         { t: "Warn your team", d: "Tell everyone who manages the Page not to click links in messages claiming to be “Meta Support” or “Copyright warning”." },
         { t: "Ask Aligned to help", d: "We can check what else the hacker could reach and prepare your claim with you." }
       ],
