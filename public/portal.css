@@ -276,3 +276,4 @@ tr.child td { padding-top: 7px; padding-bottom: 7px; } tr.child td:nth-child(2) 
 table.clients td, table.clients th { padding-left: 8px; padding-right: 8px; } table.clients td.sel, table.clients th.sel { width: 1%; padding-left: 12px; padding-right: 4px; }
 table.clients td.num { font-size: 14px; } table.clients td .chip { font-size: 13px; padding-left: 8px; padding-right: 8px; }
 tr.grp td[colspan] { max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dellist { margin: 8px 0 12px; padding-left: 20px; max-height: 180px; overflow: auto; } .dellist li { padding: 2px 0; }

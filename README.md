@@ -96,3 +96,5 @@ Some contacts own several businesses. Create a **holding** (list → *New holdin
 - Open a holding (`#/holdings/ID`) to edit the shared contact, add or remove businesses. A holding can be deleted only when it has no businesses.
 - *Import clients* has a **Holding** field: it creates (or reuses) the holding with the shared contact and puts every imported business under it.
 - PDF reports show the holding and the effective contact.
+
+To remove clients for good, an admin ticks them in the list and uses **Delete…** in the selection bar. It permanently deletes the clients with their steps, notes, history and uploaded files after a confirmation. Use **Archive** to just hide one.

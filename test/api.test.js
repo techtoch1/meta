@@ -374,3 +374,18 @@ test("holdings: businesses grouped under one contact, each still its own client"
   assert.equal((await call(base, "DELETE", `/api/holdings/${h.id}`, null, c)).status, 200);
   assert.equal((await call(base, "GET", "/api/holdings", null)).status, 401);
 });
+
+test("bulk delete removes clients with their files and history, admin only", async () => {
+  const { base } = await boot();
+  const c = (await call(base, "POST", "/api/login", { email: "boss@x.com", password: "correct-horse-1" })).cookie;
+  const a = (await call(base, "POST", "/api/clients", { name: "Keep", procedures: ["access"] }, c)).json.client;
+  const b = (await call(base, "POST", "/api/clients", { name: "Drop", procedures: ["access"] }, c)).json.client;
+  assert.equal((await call(base, "POST", "/api/clients/bulk-delete", { ids: [] }, c)).status, 400);
+  const r = await call(base, "POST", "/api/clients/bulk-delete", { ids: [b.id, 9999] }, c);
+  assert.deepEqual(r.json, { deleted: 1, names: ["Drop"] });
+  assert.equal((await call(base, "GET", "/api/clients/" + b.id, null, c)).status, 404);
+  assert.equal((await call(base, "GET", "/api/clients/" + a.id, null, c)).status, 200);
+  await call(base, "POST", "/api/users", { email: "m@x.com", name: "M", role: "member", password: "member-pass-123" }, c);
+  const m = (await call(base, "POST", "/api/login", { email: "m@x.com", password: "member-pass-123" })).cookie;
+  assert.equal((await call(base, "POST", "/api/clients/bulk-delete", { ids: [a.id] }, m)).status, 403);
+});

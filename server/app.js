@@ -267,6 +267,21 @@ export function createApp({ dbPath = ":memory:", uploadsDir, maxFileBytes = 10 *
       } catch (e) { db.exec("ROLLBACK"); throw e; }
       return json(200, { changed, unchanged, missing });
     }
+    if (p === "/api/clients/bulk-delete" && method === "POST") {
+      admin(); const b = await body(req);
+      const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((x) => Number.isInteger(x) && x > 0))].slice(0, 200) : [];
+      if (!ids.length) throw bad("Select at least one business.");
+      const names = []; let deleted = 0;
+      for (const id of ids) {
+        const c = q("SELECT id, name FROM clients WHERE id = ?").get(id); if (!c) continue;
+        for (const f of q("SELECT stored FROM files WHERE client_id = ?").all(id)) { try { fs.unlinkSync(path.join(uploads, String(id), f.stored)); } catch {} }
+        try { fs.rmdirSync(path.join(uploads, String(id))); } catch {}
+        db.exec("BEGIN");
+        try { q("DELETE FROM files WHERE client_id = ?").run(id); q("DELETE FROM activity WHERE client_id = ?").run(id); q("DELETE FROM clients WHERE id = ?").run(id); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
+        names.push(c.name); deleted++;
+      }
+      return json(200, { deleted, names });
+    }
     if (p === "/api/clients/bulk-holding" && method === "POST") {
       const b = await body(req);
       const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500) : [];
