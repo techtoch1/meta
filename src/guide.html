@@ -143,6 +143,20 @@ details.help[open] summary { margin-bottom: 8px; }
   .seg { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.flow { list-style: none; margin: 8px 0 24px; padding: 0 0 0 0; position: relative; }
+.flow > li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; position: relative; padding-bottom: 20px; }
+.flow > li::before { content: ""; position: absolute; left: 21px; top: 46px; bottom: 0; width: 3px; background: var(--border); }
+.flow > li:last-child::before { display: none; }
+.flow .no { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--poseidon); color: var(--poseidon); background: var(--surface); display: grid; place-items: center; font-weight: 700; font-size: 18px; z-index: 1; }
+.flow .fb { border: 2px solid var(--border); background: var(--surface); padding: 16px 20px; }
+.flow .fb h3 { font-size: 19px; margin: 0; } .flow .fb p { margin: 8px 0 0; font-size: 17px; }
+.who { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 600; padding: 2px 10px; background: var(--bg-subtle); color: var(--muted); border: 1px solid var(--border); vertical-align: middle; }
+.who.you { background: var(--tint); color: var(--accent); border-color: transparent; } .who.both { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.flow .path { margin-top: 12px; } .flow .stepbtn { margin-top: 12px; margin-right: 8px; }
+.flow .docs { margin: 14px 0 0; }
+.detlist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; } .detlist li { display: grid; gap: 2px; border-left: 4px solid var(--poseidon); padding: 6px 14px; background: var(--bg-subtle); } .detlist span { color: var(--muted); font-size: 16px; }
+@media (max-width: 560px) { .flow > li { grid-template-columns: 34px minmax(0, 1fr); gap: 12px; } .flow .no { width: 34px; height: 34px; font-size: 15px; } .flow > li::before { left: 16px; top: 36px; } .flow .fb { padding: 14px; } .who { display: block; margin: 6px 0 0; width: fit-content; } }
 </style>
 </head>
 <body>
@@ -183,25 +197,13 @@ details.help[open] summary { margin-bottom: 8px; }
 <script>
 (function () {
   var app = document.getElementById("app"), toast = document.getElementById("toast");
-  var KEY = "aligned-guide-v1", S = { done: {}, docs: {}, check: {}, d: {} };
-  try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); for (var k in S) if (o[k]) S[k] = o[k]; } } catch (e) {}
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function ic(n, cls) { return '<svg class="i ' + (cls || "") + '" aria-hidden="true"><use href="#' + n + '"/></svg>'; }
-  function say(t) { toast.textContent = t; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(function () { toast.hidden = true; }, 2500); }
 
   var CONTACT = "Need a person? Call or message Aligned on +961 70 074 561, or email mayssam.ismail@aligned-tech.com.";
 
   /* ---------- content ---------- */
   var ASK_MSG = "Hi [their name],\n\nI’m working on getting full control of our company’s Facebook and Instagram business pages, which you set up for us. Could you please:\n\n1. Open our Facebook Page and go to Settings, then Page access.\n2. Add me with full control. My Facebook name is: [your Facebook name].\n3. Message me once it’s done.\n\nThis is important for our business, so I’d be grateful if you could do it today. Thank you!";
-  var DOCS = [
-    ["id", "id", "Your ID (passport or national ID)", "The name must match the name on the Facebook profile making the claim."],
-    ["reg", "building", "Commercial registration", "It must show your company’s full legal name."],
-    ["bill", "doc", "A recent utility bill or official letter", "It must show the business name and address."],
-    ["mail", "mail", "A work email on your company website", "For example name@yourcompany.com, not Gmail."],
-    ["auth", "people", "Proof you are allowed to act for the company", "You are the owner, or you hold a signed letter on company letterhead."],
-    ["note", "page", "A short note about the person who had access", "Who they were and when they left, for example “left the company in March 2024”."]
-  ];
   var STEP_ASK = [
     { t: "Contact the person who set it up", d: "Send them the message below. Most problems are solved this way, without contacting Meta." },
     { t: "Ask them to add you as an admin", d: "They add you with full control, then you accept the invitation sent to your email.", path: ["Page", "Settings", "Page access", "Add new"] },
@@ -259,32 +261,6 @@ details.help[open] summary { margin-bottom: 8px; }
       ],
       warn: "Never pay anyone who promises to “recover” your account, and never send your password or a login code to anyone. Fake “Meta Support” messages are the most common way Pages are stolen." }
   };
-  var NODE = {
-    q1: { d: 1, q: "What’s happening with your business Page?", help: "Your “business Page” is the Facebook Page for your company, the one customers see.", opts: [
-      ["page", "I can log in, but I’m not sure we really control it", "Maybe a former employee or an agency still owns it", "q_own"],
-      ["x", "I can’t see or manage the Page at all", "Someone else set it up and we’ve lost access", "q_who"],
-      ["warn", "My account or Page was hacked or locked", "I’m seeing warnings, or I can’t log in", "r_hacked"]
-    ] },
-    q_own: { d: 2, q: "Open your business settings. Do you see your company’s name at the top left?", help: "Open business.facebook.com/settings and look at the name shown at the top left. If you see a different company’s name, or nothing at all, choose the second answer.", link: ["Open Business Settings", "https://business.facebook.com/settings"], opts: [
-      ["building", "Yes, my company’s name", "And my Page is listed under Accounts, then Pages", "q_own2"],
-      ["x", "No. It’s a different company, or nothing is there", "The Page may be owned by someone else", "r_notowner"]
-    ] },
-    q_own2: { d: 3, q: "Under People, are there at least two people who have full control?", help: "In Business Settings, click People. Count how many show “Admin” access.", opts: [
-      ["people", "Yes, two or more admins", "Me and at least one backup", "r_good"],
-      ["key", "No, only one (or I’m not sure)", "I’m the only one, or I can’t tell", "r_addadmin"]
-    ] },
-    q_who: { d: 2, q: "Do you know who originally set up the Page?", help: "Think about who created it years ago, when you started using Facebook for the business.", opts: [
-      ["people", "A former employee", "Someone who has left the company", "q_reach", "a former employee"],
-      ["ads", "An agency or freelancer", "A marketing company we used to work with", "q_reach", "an agency or freelancer"],
-      ["globe", "Our website developer", "The person who built our website", "q_reach", "our website developer"],
-      ["people", "A family member or friend", "Someone close to the business", "q_reach", "a family member or friend"],
-      ["help", "I don’t know", "Nobody remembers", "r_claim", "unknown"]
-    ] },
-    q_reach: { d: 3, q: "Can you contact that person today?", help: "A phone number, WhatsApp or email that still works.", opts: [
-      ["phone", "Yes, I can reach them", "I have a way to contact them", "r_askperson"],
-      ["x", "No, I can’t reach them", "They are gone, not answering or unknown", "r_claim"]
-    ] }
-  };
   var CHECKQ = [
     ["people", "Can at least two people in your company fully manage your Page?", "Add a second admin so one person leaving never locks you out.", "#access/r_addadmin"],
     ["building", "Does your own company’s business account own your Page, Instagram and ad account?", "If an agency or old employee owns them, you could lose them.", "#access/r_notowner"],
@@ -294,121 +270,99 @@ details.help[open] summary { margin-bottom: 8px; }
     ["mail", "Is the contact email on your business account a company email?", "Not a personal Gmail or a former employee’s mailbox.", "#access/r_secure"]
   ];
 
-  /* ---------- rendering ---------- */
-  function stepHTML(prefix, steps) {
-    var n = 0, done = 0;
-    var html = steps.map(function (s, i) {
-      var k = prefix + ":" + i, on = !!S.done[k]; n++; if (on) done++;
-      var path = s.path ? '<div class="path">' + s.path.map(function (p, j) { return (j ? '<svg aria-hidden="true"><use href="#chev"/></svg>' : "") + "<span>" + esc(p) + "</span>"; }).join("") + "</div>" : "";
+  /* ---------- more content (information only) ---------- */
+  var WHO = { you: "You", aligned: "Aligned does this", both: "Together" };
+  var GST = {
+    whatsapp: { icon: "chat", tone: "info", title: "Get your WhatsApp Business number connected", lead: "Aligned does the technical setup. You decide the name customers see, add your number, and add a payment method.",
+      steps: [
+        { w: "both", t: "Make sure your business is verified", d: "Meta needs your business to be verified before a WhatsApp number can reach its full limits. If it isn’t verified yet, Aligned will take you through that first." },
+        { w: "you", t: "Choose your WhatsApp display name", d: "This is the name customers see. It should be your real business name, written the way it appears on your website. Have a page that shows the name exactly as it will appear ready as evidence." },
+        { w: "aligned", t: "Create your WhatsApp Business account", d: "Aligned creates it inside your own business account, so you own it." },
+        { w: "you", t: "Add your phone number", d: "Use a number that can receive an SMS or a voice call. If it is already used on WhatsApp, tell Aligned: it usually has to be disconnected first. Meta sends a one-time code, so be ready to read it out." },
+        { w: "aligned", t: "Aligned submits the display name to Meta", d: "Meta reviews the name, usually within a few days." },
+        { w: "aligned", t: "Connect your number to the WhatsApp Business API", d: "Aligned does the technical setup." },
+        { w: "aligned", t: "Secure access for your systems", d: "Aligned sets up secure access and keeps the keys safe. You never need to handle a technical token." },
+        { w: "aligned", t: "Set up message delivery", d: "Aligned connects incoming messages so they reach your team or your assistant." },
+        { w: "you", t: "Add a payment method", d: "Conversations are billed to your WhatsApp account. Add your own card in Meta when Aligned asks. Never send card details to anyone, including Aligned.", path: ["WhatsApp Manager", "Payment methods"] },
+        { w: "both", t: "Prepare for your first messages", d: "Customers must agree to receive messages, and you need your logo as a square image. Aligned creates the message templates and sends a test." }
+      ] },
+    wname: { icon: "chat", tone: "info", title: "Get your WhatsApp name approved", lead: "The name customers see on WhatsApp is reviewed by Meta. Pick it carefully and have some evidence ready.",
+      steps: [
+        { w: "both", t: "Check your business is verified in Meta", d: "Name approval and messaging limits usually go more smoothly with a verified business. If yours isn’t, Aligned will take you through that too." },
+        { w: "you", t: "Choose your WhatsApp display name", d: "It should be your real business name, written the way it appears on your website. Capital letters, spaces and punctuation all count." },
+        { w: "you", t: "Add evidence that the name matches your business", d: "Meta compares the name with your business’s public presence. A website page, social page or registration that shows the name exactly as it will appear works well." },
+        { w: "aligned", t: "Aligned submits the name to Meta", d: "It is submitted on your WhatsApp number." },
+        { w: "aligned", t: "Meta’s decision", d: "Meta usually answers within a few days." },
+        { w: "both", t: "If the name is rejected", d: "Aligned uses the reason Meta gives, adjusts the name or the evidence together with you, and resubmits." }
+      ] },
+    hader: { icon: "badge", tone: "info", title: "Get ready for Hader onboarding", lead: "Two things need to be true before we start: you have full access to your business portfolio, and your business name is exactly the same on WhatsApp. Then Aligned connects your WhatsApp to Hader.",
+      steps: [
+        { w: "you", t: "Make sure you have full access to your business portfolio", d: "You need full control (admin) of your business portfolio. Open it, go to People, and check your name shows full control. If it doesn’t, tell Aligned and we’ll help you get it.", path: ["Business settings", "Users", "People"], link: ["Open Business Settings", "https://business.facebook.com/settings"] },
+        { w: "you", t: "Use the exact same business name on WhatsApp", d: "Your business name on WhatsApp must be exactly the same as on your business portfolio: the same spelling, spacing, capital letters and punctuation." },
+        { w: "aligned", t: "Aligned creates your Hader account", d: "Aligned creates your own Hader workspace using your business name." },
+        { w: "both", t: "Scan the QR code with your WhatsApp", d: "This connects your WhatsApp to Hader. Aligned shows you a QR code. On your phone, open WhatsApp, go to Linked devices, tap Link a device, and scan it. You don’t need to prepare anything.", path: ["Your phone", "WhatsApp", "Linked devices", "Link a device"] }
+      ] }
+  };
+  var VPAPERS = [["building", "Commercial registration", "Shows your legal business name"], ["doc", "A recent utility bill or bank statement", "Shows your business name and address"], ["phone", "A phone number in the business’s name", "One that can receive a call or text"], ["globe", "A website with your business name and contact details", "It should look like a real business"], ["mail", "A work email on your website’s address", "For example name@yourcompany.com"]];
+  var VDETAILS = [["Legal business name", "Exactly as on your commercial registration"], ["Business address", "Exactly as on your utility bill"], ["Business phone number", "With country code"], ["Website", "For example https://yourcompany.com"], ["Work email", "On your website’s address"]];
+  var VST = [
+    { w: "you", t: "Gather your business papers", d: "Collect these before you start. It saves a lot of time.", papers: true },
+    { w: "both", t: "Make every detail match exactly", d: "The most common reason Meta says no is a small difference between documents. Decide the exact wording of these details once, then use the same words everywhere.", details: true },
+    { w: "both", t: "Connect your website address to your business account", d: "This proves the website is yours. It needs a small text record added to your website’s settings. Aligned can do this for you. Just ask.", path: ["Business settings", "Brand safety", "Domains", "Add"], link: ["Open Business Settings", "https://business.facebook.com/settings"] },
+    { w: "both", t: "Start the verification", d: "Meta walks you through uploading your papers. Take your time and type your details exactly as on the documents.", path: ["Business settings", "Security Center", "Start verification"], link: ["Open Business Settings", "https://business.facebook.com/settings"] },
+    { w: "aligned", t: "Wait for Meta’s answer", d: "Meta replies by email. It often takes a few days, sometimes longer. Check your spam folder. If it says no, don’t panic: fix the mismatch it mentions and try again." }
+  ];
+
+  /* ---------- rendering (read only) ---------- */
+  function pathHTML(p) { return p ? '<div class="path">' + p.map(function (x, j) { return (j ? '<svg aria-hidden="true"><use href="#chev"/></svg>' : "") + "<span>" + esc(x) + "</span>"; }).join("") + "</div>" : ""; }
+  function flow(steps) {
+    return '<ol class="flow">' + steps.map(function (s, i) {
+      var who = s.w ? '<span class="who ' + s.w + '">' + WHO[s.w] + "</span>" : "";
+      var extra = "";
+      if (s.papers) extra += '<div class="docs">' + VPAPERS.map(function (x) { return '<div class="doc" style="grid-template-columns:40px minmax(0,1fr)">' + ic(x[0]) + "<p><b>" + esc(x[1]) + '</b><br><span style="color:var(--muted);font-size:16px">' + esc(x[2]) + "</span></p></div>"; }).join("") + "</div>";
+      if (s.details) extra += '<ul class="detlist">' + VDETAILS.map(function (x) { return "<li><b>" + esc(x[0]) + "</b><span>" + esc(x[1]) + "</span></li>"; }).join("") + "</ul>";
       var link = s.link ? '<a class="btn ghost stepbtn" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener">' + esc(s.link[0]) + " " + ic("arrow") + "</a>" : "";
       var go = s.go ? '<a class="btn ghost stepbtn" href="' + esc(s.go[1]) + '">' + esc(s.go[0]) + " " + ic("arrow") + "</a>" : "";
-      return '<div class="step' + (on ? " done" : "") + '"><input type="checkbox" id="st' + prefix + i + '" data-k="' + k + '"' + (on ? " checked" : "") + '><h3><label for="st' + prefix + i + '">' + esc(s.t) + '</label></h3><div class="d">' + (s.d ? "<p>" + esc(s.d) + "</p>" : "") + "</div>" + path + link + go + "</div>";
-    }).join("");
-    return { html: html, n: n, done: done };
+      return '<li><span class="no">' + (i + 1) + '</span><div class="fb"><h3>' + esc(s.t) + who + "</h3>" + (s.d ? "<p>" + esc(s.d) + "</p>" : "") + pathHTML(s.path) + extra + link + go + "</div></li>";
+    }).join("") + "</ol>";
   }
+  function back() { return '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div>"; }
   function ownVisual() {
     function tiles() { return '<div class="tiles"><div class="tile">' + ic("page") + 'Page</div><div class="tile">' + ic("insta") + 'Instagram</div><div class="tile">' + ic("ads") + 'Ads</div><div class="tile">' + ic("chat") + 'WhatsApp</div></div>'; }
     return '<div class="own"><div class="box wrong"><h4>Risky</h4><small>Everything sits inside an agency’s or ex-employee’s account</small>' + tiles() + '<div class="you">' + ic("x") + "You can be removed at any time</div></div>" +
       '<div class="box right"><h4>Safe</h4><small>Everything sits inside your own company’s account</small>' + tiles() + '<div class="you">' + ic("badge") + "You decide who gets in</div></div></div>";
   }
-  function msgBlock(text, id) {
-    return '<div class="msg" id="' + id + '">' + esc(text) + '</div><button class="btn ghost" type="button" data-copy="' + id + '">Copy this message</button>';
-  }
-  function crumb(d, total, label) {
-    var dots = ""; for (var i = 1; i <= total; i++) dots += '<i class="' + (i <= d ? "on" : "") + '"></i>';
-    return '<div class="crumb"><button class="back" type="button" data-back>' + ic("left", "") .replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button>" + (total ? '<span class="dots" aria-hidden="true">' + dots + "</span><span>" + esc(label) + "</span>" : "") + "</div>";
-  }
-
+  function tonehead(tone, icon, title, lead) { return '<div class="tone ' + tone + '"><span class="ic">' + ic(icon) + '</span><div><h1>' + esc(title) + "</h1><p>" + esc(lead) + "</p></div></div>"; }
+  function foot() { return '<div class="help"><p><b>Stuck?</b> ' + esc(CONTACT) + '</p></div><div class="row"><a class="btn ghost" href="#home">Back to start</a></div>'; }
+  var CARDS = [["key", "Getting back into a business Page", "Lost access, or not sure who really controls it", "#access"], ["badge", "Business verification", "Get the checkmark and unlock WhatsApp tools", "#verify"], ["chat", "WhatsApp Business number", "Connect your number to the WhatsApp Business API", "#whatsapp"], ["chat", "WhatsApp display name", "How Meta approves the name customers see", "#wname"], ["badge", "Hader onboarding prerequisites", "What to have ready before we connect WhatsApp to Hader", "#hader"], ["shield", "Account safety checklist", "Six things worth checking about your accounts", "#check"]];
   var V = {};
   V.home = function () {
     return '<p class="eyebrow">Facebook · Instagram · WhatsApp</p><h1>Get back in control of your business pages.</h1>' +
-      '<p class="lede">Answer a few simple questions. We’ll show you exactly what to do, one step at a time. No technical knowledge needed.</p><div class="rule"></div>' +
-      '<div class="stack">' +
-      '<a class="card" href="#access"><span class="ic">' + ic("key") + '</span><span><b>I can’t get into my business Page</b><span class="s">Lost access, or not sure who really controls it</span></span><span class="go">' + ic("arrow") + "</span></a>" +
-      '<a class="card" href="#verify"><span class="ic">' + ic("badge") + '</span><span><b>I want my business verified</b><span class="s">Get the checkmark and unlock WhatsApp tools</span></span><span class="go">' + ic("arrow") + "</span></a>" +
-      '<a class="card" href="#check"><span class="ic">' + ic("shield") + '</span><span><b>Check that my accounts are safe</b><span class="s">Six quick questions, about two minutes</span></span><span class="go">' + ic("arrow") + "</span></a>" +
-      "</div>" + '<div class="help" style="margin-top:32px"><p><b>Good to know.</b> Whatever you tick stays on this device only. We never ask for your Facebook password.</p><p>' + esc(CONTACT) + "</p></div>";
+      '<p class="lede">A plain-language guide to what happens, step by step, with direct links into Meta. No technical knowledge needed. Your Aligned contact does the heavy lifting and tells you when they need something from you.</p><div class="rule"></div>' +
+      '<div class="stack">' + CARDS.map(function (c) { return '<a class="card" href="' + c[3] + '"><span class="ic">' + ic(c[0]) + '</span><span><b>' + esc(c[1]) + '</b><span class="s">' + esc(c[2]) + '</span></span><span class="go">' + ic("arrow") + "</span></a>"; }).join("") + "</div>" +
+      '<div class="help" style="margin-top:32px"><p><b>Good to know.</b> We never ask for your Facebook password or a login code.</p><p>' + esc(CONTACT) + "</p></div>";
   };
   V.access = function (id) {
-    id = id || "q1";
-    if (RES[id]) return V.result(id);
-    var n = NODE[id]; if (!n) return V.home();
-    var opts = n.opts.map(function (o) {
-      return '<a class="card" href="#access/' + o[3] + '"' + (o[4] ? ' data-who="' + esc(o[4]) + '"' : "") + '><span class="ic">' + ic(o[0] === "help" ? "page" : o[0]) + '</span><span><b>' + esc(o[1]) + '</b><span class="s">' + esc(o[2]) + '</span></span><span class="go">' + ic("arrow") + "</span></a>";
-    }).join("");
-    var link = n.link ? '<p><a class="btn ghost" href="' + esc(n.link[1]) + '" target="_blank" rel="noopener">' + esc(n.link[0]) + " " + ic("arrow") + "</a></p>" : "";
-    return crumb(n.d, 3, "Question " + n.d + " of 3") + '<h1 style="font-size:clamp(26px,5vw,36px)">' + esc(n.q) + '</h1><div class="help"><p>' + esc(n.help) + "</p></div>" + link + '<div class="stack">' + opts + "</div>";
+    if (id && RES[id]) return V.result(id);
+    var order = ["r_askperson", "r_notowner", "r_claim", "r_hacked", "r_addadmin", "r_secure", "r_good"];
+    return back() + '<h1 style="font-size:clamp(26px,5vw,36px)">Getting back into your business Page</h1><p class="lede">Which of these sounds like you? Each one explains what to do, in order.</p><div class="stack">' +
+      order.map(function (k) { var r = RES[k]; return '<a class="card" href="#access/' + k + '"><span class="ic">' + ic(r.icon) + '</span><span><b>' + esc(r.title) + '</b><span class="s">' + esc(r.lead) + '</span></span><span class="go">' + ic("arrow") + "</span></a>"; }).join("") + "</div>" + foot();
   };
   V.result = function (id) {
-    var r = RES[id], st = stepHTML(id, r.steps), pct = Math.round(st.done / st.n * 100);
-    var html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div>";
-    html += '<div class="tone ' + r.tone + '"><span class="ic">' + ic(r.icon) + '</span><div><h1>' + esc(r.title) + "</h1><p>" + esc(r.lead) + "</p></div></div>";
+    var r = RES[id], html = back() + tonehead(r.tone, r.icon, r.title, r.lead);
     if (r.visual) html += "<h2>Why it matters</h2>" + ownVisual();
     if (r.warn) html += '<div class="warnbox">' + ic("warn") + "<p><b>Be careful.</b> " + esc(r.warn) + "</p></div>";
-    if (r.msg) html += "<h2>Send this message</h2><p>Fill in the two parts in [brackets], then send it by WhatsApp or email.</p>" + msgBlock(r.msg, "m1") + '<div style="height:24px"></div>';
-    html += "<h2>Your steps</h2>" + '<p id="prog">' + st.done + " of " + st.n + ' done</p><div class="bar"><i id="barfill" style="width:' + pct + '%"></i></div>' + st.html;
-    if (r.docs) {
-      var have = DOCS.filter(function (d) { return S.docs[d[0]]; }).length;
-      html += '<h2 style="margin-top:32px">Documents to collect</h2><p>Tap “I have it” as you gather each one. <span id="docprog">' + have + " of " + DOCS.length + " ready.</span></p><div class=\"docs\">" +
-        DOCS.map(function (d) { var on = !!S.docs[d[0]]; return '<div class="doc' + (on ? " have" : "") + '" data-doc-row="' + d[0] + '">' + ic(d[1]) + "<p><b>" + esc(d[2]) + "</b><br><span style=\"color:var(--muted);font-size:16px\">" + esc(d[3]) + '</span></p><button class="tog" type="button" data-doc="' + d[0] + '">' + (on ? "Ready ✓" : "I have it") + "</button></div>"; }).join("") + "</div>";
-    }
-    html += '<div class="help"><p><b>Stuck?</b> ' + esc(CONTACT) + "</p></div>";
-    html += '<div class="row"><a class="btn ghost" href="#home">Back to start</a></div>';
-    return html;
+    if (r.msg) html += "<h2>A message you can send</h2><p>Fill in the parts in [brackets], then send it by WhatsApp or email.</p>" + '<div class="msg">' + esc(r.msg) + "</div>";
+    return html + "<h2>The steps</h2>" + flow(r.steps) + foot();
   };
-  var VST = [
-    { t: "Gather your business papers", d: "Collect these before you start. It saves a lot of time.", sub: [["building", "Commercial registration", "Shows your legal business name"], ["doc", "A recent utility bill or bank statement", "Shows your business name and address"], ["phone", "A phone number in the business’s name", "One that can receive a call or text"], ["globe", "A website with your business name and contact details", "It should look like a real business"], ["mail", "A work email on your website’s address", "For example name@yourcompany.com"]] },
-    { t: "Make every detail match exactly", d: "The most common reason Meta says no is a small difference between documents. Fill in the card below, then use these exact words everywhere.", form: true },
-    { t: "Connect your website address to your business account", d: "This proves the website is yours. It needs a small text record added to your website’s settings. Aligned can do this for you. Just ask.", path: ["Business settings", "Brand safety", "Domains", "Add"], link: ["Open Business Settings", "https://business.facebook.com/settings"] },
-    { t: "Start the verification", d: "Meta walks you through uploading your papers. Take your time and type your details exactly as on the documents.", path: ["Business settings", "Security Center", "Start verification"], link: ["Open Business Settings", "https://business.facebook.com/settings"] },
-    { t: "Wait for Meta’s answer", d: "Meta replies by email. It often takes a few days, sometimes longer. Check your spam folder. If it says no, don’t panic: fix the mismatch it mentions and try again." }
-  ];
   V.verify = function () {
-    var done = 0, html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div>";
-    html += '<div class="tone info"><span class="ic">' + ic("badge") + '</span><div><h1>Get your business verified</h1><p style="color:var(--text)">Five steps. Verification proves to Meta that your business is real, and unlocks higher limits and the WhatsApp business tools.</p></div></div>';
-    VST.forEach(function (s, i) { var k = "v:" + i; if (S.done[k]) done++; });
-    html += '<p id="prog">' + done + " of " + VST.length + ' steps done</p><div class="bar"><i id="barfill" style="width:' + Math.round(done / VST.length * 100) + '%"></i></div>';
-    VST.forEach(function (s, i) {
-      var k = "v:" + i, on = !!S.done[k];
-      html += '<div class="step' + (on ? " done" : "") + '"><input type="checkbox" id="stv' + i + '" data-k="' + k + '"' + (on ? " checked" : "") + '><h3><label for="stv' + i + '">' + esc(s.t) + '</label></h3><div class="d"><p>' + esc(s.d) + "</p>";
-      if (s.sub) html += '<div class="docs" style="margin-top:14px">' + s.sub.map(function (x) { return '<div class="doc" style="grid-template-columns:40px minmax(0,1fr)">' + ic(x[0]) + "<p><b>" + esc(x[1]) + '</b><br><span style="color:var(--muted);font-size:16px">' + esc(x[2]) + "</span></p></div>"; }).join("") + "</div>";
-      if (s.form) html += detailsCard();
-      html += "</div>";
-      if (s.path) html += '<div class="path">' + s.path.map(function (p, j) { return (j ? '<svg aria-hidden="true"><use href="#chev"/></svg>' : "") + "<span>" + esc(p) + "</span>"; }).join("") + "</div>";
-      if (s.link) html += '<a class="btn ghost stepbtn" href="' + esc(s.link[1]) + '" target="_blank" rel="noopener">' + esc(s.link[0]) + " " + ic("arrow") + "</a>";
-      html += "</div>";
-    });
-    html += '<div class="help"><p><b>Want faster help from Meta later?</b> “Meta Verified for Business” is an optional paid plan that gives you access to real support people, useful if you ever lose access again.</p><p>' + esc(CONTACT) + "</p></div>";
-    return html + '<div class="row"><a class="btn ghost" href="#home">Back to start</a></div>';
+    return back() + tonehead("info", "badge", "Get your business verified", "Five steps. Verification proves to Meta that your business is real, and unlocks higher limits and the WhatsApp business tools.") + flow(VST) +
+      '<div class="help"><p><b>Want faster help from Meta later?</b> “Meta Verified for Business” is an optional paid plan that gives you access to real support people, useful if you ever lose access again.</p><p>' + esc(CONTACT) + '</p></div><div class="row"><a class="btn ghost" href="#home">Back to start</a></div>';
   };
-  function detailsCard() {
-    var d = S.d, f = [["name", "Legal business name", "Exactly as on your commercial registration"], ["addr", "Business address", "Exactly as on your utility bill"], ["phone", "Business phone number", "With country code"], ["site", "Website", "For example https://yourcompany.com"], ["mail", "Work email", "On your website’s address"]];
-    return '<div style="margin-top:14px">' + f.map(function (x) { return '<div class="field"><label for="f_' + x[0] + '">' + x[1] + '</label><input id="f_' + x[0] + '" data-field="' + x[0] + '" value="' + esc(d[x[0]] || "") + '" autocomplete="off"><small>' + x[2] + "</small></div>"; }).join("") +
-      '<button class="btn ghost" type="button" data-copy="details">Copy my details card</button></div><div id="details" hidden></div>';
-  }
-  function detailsText() { var d = S.d; return "Legal business name: " + (d.name || "") + "\nAddress: " + (d.addr || "") + "\nPhone: " + (d.phone || "") + "\nWebsite: " + (d.site || "") + "\nEmail: " + (d.mail || ""); }
+  V.guide = function (id) { var g = GST[id]; return back() + tonehead(g.tone, g.icon, g.title, g.lead) + flow(g.steps) + foot(); };
   V.check = function () {
-    var html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div><h1>Are your accounts safe?</h1><p class=\"lede\">Six questions. If you’re not sure, choose “Not sure”. We’ll tell you how to check.</p><div class=\"rule\"></div>";
-    html += CHECKQ.map(function (q, i) {
-      var v = S.check[i];
-      function r(val, cls, lab) { return '<input type="radio" name="c' + i + '" id="c' + i + val + '" value="' + val + '" data-c="' + i + '"' + (v === val ? " checked" : "") + '><label class="' + cls + '" for="c' + i + val + '">' + lab + "</label>"; }
-      return '<div class="q"><p>' + (i + 1) + ". " + esc(q[1]) + '</p><div class="seg" role="radiogroup" aria-label="Question ' + (i + 1) + '">' + r("y", "y", "Yes") + r("n", "n", "No") + r("u", "u", "Not sure") + "</div></div>";
-    }).join("");
-    return html + '<div class="row"><a class="btn" href="#check/result">See my result ' + ic("arrow") + "</a></div>";
-  };
-  V.checkresult = function () {
-    var ans = CHECKQ.map(function (q, i) { return S.check[i] || "u"; });
-    var yes = ans.filter(function (a) { return a === "y"; }).length, bad = ans.filter(function (a) { return a === "n"; }).length;
-    var tone = bad >= 3 ? "bad" : yes === ans.length ? "ok" : "warn";
-    var head = tone === "ok" ? ["shield", "Your accounts look safe", "Keep it that way: check again every 6 months."] : tone === "bad" ? ["warn", "Your accounts are at risk", "Several important protections are missing. Start with the first item below."] : ["warn", "A few things need attention", "You’re partly protected. These fixes close the gaps."];
-    var html = '<div class="crumb"><button class="back" type="button" data-back>' + ic("left").replace('class="i "', 'class="i" style="width:20px;height:20px"') + "Back</button></div>";
-    html += '<div class="tone ' + tone + '"><span class="ic">' + ic(head[0]) + '</span><div><h1>' + head[1] + "</h1><p>" + head[2] + " " + yes + " of " + ans.length + " answered Yes.</p></div></div>";
-    var todo = CHECKQ.map(function (q, i) { return { q: q, a: ans[i] }; }).filter(function (x) { return x.a !== "y"; });
-    if (todo.length) html += "<h2>What to do next</h2>" + todo.map(function (x) {
-      return '<div class="issue">' + ic(x.a === "n" ? "x" : "clock") + '<div><p><b>' + esc(x.q[1]) + "</b></p><p>" + esc(x.q[2]) + (x.a === "u" ? " You said you’re not sure, so check this together with your admin." : "") + '</p><a class="btn ghost stepbtn" style="margin:6px 0 0" href="' + x.q[3] + '">Show me how ' + ic("arrow") + "</a></div></div>";
-    }).join("");
-    html += '<div class="help" style="margin-top:28px"><p>' + esc(CONTACT) + '</p></div><div class="row"><a class="btn ghost" href="#check">Change my answers</a><a class="btn ghost" href="#home">Back to start</a></div>';
-    return html;
+    return back() + "<h1>Are your accounts safe?</h1><p class=\"lede\">Six things worth checking. If you’re not sure about any of them, ask Aligned to look with you.</p><div class=\"rule\"></div>" +
+      CHECKQ.map(function (q, i) { return '<div class="issue">' + ic(q[0]) + '<div><p><b>' + (i + 1) + ". " + esc(q[1]) + "</b></p><p>" + esc(q[2]) + '</p><a class="btn ghost stepbtn" style="margin:6px 0 0" href="' + q[3] + '">How to fix it ' + ic("arrow") + "</a></div></div>"; }).join("") + foot();
   };
 
   /* ---------- router ---------- */
@@ -416,43 +370,17 @@ details.help[open] summary { margin-bottom: 8px; }
     var h = (location.hash || "#home").slice(1), p = h.split("/"), html;
     if (p[0] === "access") html = V.access(p[1]);
     else if (p[0] === "verify") html = V.verify();
-    else if (p[0] === "check") html = p[1] === "result" ? V.checkresult() : V.check();
+    else if (GST[p[0]]) html = V.guide(p[0]);
+    else if (p[0] === "check") html = V.check();
     else html = V.home();
     app.innerHTML = html;
     document.getElementById("homeLink").hidden = (p[0] === "home" || !h || h === "home");
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
-
-  /* ---------- events ---------- */
-  document.addEventListener("change", function (e) {
-    var t = e.target;
-    if (t.dataset && t.dataset.k) {
-      S.done[t.dataset.k] = t.checked; save();
-      var box = t.closest(".step"); if (box) box.classList.toggle("done", t.checked);
-      var id = t.dataset.k.split(":")[0], total = id === "v" ? VST.length : (RES[id] ? RES[id].steps.length : 0), n = 0;
-      for (var i = 0; i < total; i++) if (S.done[id + ":" + i]) n++;
-      var pr = document.getElementById("prog"); if (pr) pr.textContent = n + " of " + total + (id === "v" ? " steps done" : " done");
-      var bf = document.getElementById("barfill"); if (bf) bf.style.width = Math.round(n / total * 100) + "%";
-    }
-    if (t.dataset && t.dataset.c != null) { S.check[t.dataset.c] = t.value; save(); }
-  });
-  document.addEventListener("input", function (e) { var t = e.target; if (t.dataset && t.dataset.field) { S.d[t.dataset.field] = t.value; save(); } });
   document.addEventListener("click", function (e) {
-    var t = e.target.closest("[data-back],[data-doc],[data-copy],[data-who]"); if (!t) return;
-    if (t.hasAttribute("data-back")) { if (history.length > 1) history.back(); else location.hash = "#home"; return; }
-    if (t.dataset.who) { S.who = t.dataset.who; save(); return; }
-    if (t.dataset.doc) {
-      var k = t.dataset.doc; S.docs[k] = !S.docs[k]; save();
-      var row = t.closest(".doc"); row.classList.toggle("have", S.docs[k]); t.textContent = S.docs[k] ? "Ready ✓" : "I have it";
-      var have = DOCS.filter(function (d) { return S.docs[d[0]]; }).length, dp = document.getElementById("docprog"); if (dp) dp.textContent = have + " of " + DOCS.length + " ready.";
-      return;
-    }
-    if (t.dataset.copy) {
-      var text = t.dataset.copy === "details" ? detailsText() : document.getElementById(t.dataset.copy).textContent;
-      function fallback() { var ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) {} ta.remove(); say(ok ? "Copied. Now paste it where you need it." : "Couldn’t copy. Please select the text and copy it."); }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { say("Copied. Now paste it where you need it."); }, fallback); else fallback();
-    }
+    var t = e.target.closest("[data-back]"); if (!t) return;
+    if (history.length > 1) history.back(); else location.hash = "#home";
   });
   route();
 })();

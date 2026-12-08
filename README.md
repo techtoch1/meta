@@ -98,3 +98,5 @@ Some contacts own several businesses. Create a **holding** (list → *New holdin
 - PDF reports show the holding and the effective contact.
 
 To remove clients for good, an admin ticks them in the list and uses **Delete…** in the selection bar. It permanently deletes the clients with their steps, notes, history and uploaded files after a confirmation. Use **Archive** to just hide one.
+
+The public **/guide** is read-only: anyone with the link can open it without signing in, and it has no tick boxes, forms or saved answers. It explains each procedure as numbered steps (access recovery situations, verification, WhatsApp number, WhatsApp name, Hader prerequisites) and lists the account safety checks, with direct links into Meta.
