@@ -82,7 +82,7 @@
 
   /* ---------- saving ---------- */
   function say(t, bad) { var e = document.getElementById("csaved"); if (e) { e.textContent = t; e.className = "csaved" + (bad ? " bad" : ""); } }
-  function queue(path, v) { setLocal(path, v); pending[path] = v; say("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 600); }
+  function queue(path, v) { setLocal(path.replace(/^client\.steps\./, "input.steps."), v); pending[path] = v; say("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 600); }
   function flush() {
     clearTimeout(saveT); var set = pending; pending = {}; if (!Object.keys(set).length) return Promise.resolve();
     return api("POST", "/save", { set: set }).then(function () { say("All changes saved"); }).catch(function (e) { Object.keys(set).forEach(function (k) { if (!(k in pending)) pending[k] = set[k]; }); say("Couldn’t save: " + e.message, true); });
@@ -117,12 +117,14 @@
     if (s.details) body += '<div class="fieldgrid">' + DET.map(function (x) { return '<div class="field"><label for="dt_' + x[0] + '">' + x[1] + '</label><input type="text" id="dt_' + x[0] + '" data-set="verify.details.' + x[0] + '" value="' + esc(get("verify.details." + x[0]) || "") + '"><small class="muted">' + x[2] + "</small></div>"; }).join("") + "</div>";
     if (s.docs) body += "<h4>Documents for this step</h4>" + s.docs.map(function (id) { return docCard(tr, C[tr].docs.filter(function (d) { return d[0] === id; })[0]); }).join("");
     if (s.w !== "aligned") body += '<label class="tick" for="tk_' + key + '"><input type="checkbox" id="tk_' + key + '" data-set="client.steps.' + tr + "." + i + '"' + (mdone ? " checked" : "") + "> I’ve done this</label>";
-    return '<div class="stepcard' + (confirmed ? " done" : mdone ? " mine-done" : ts === "active" ? " active" : "") + '" id="step-' + key + '"><div class="sh"><button type="button" class="sbtn" data-act="toggle" data-key="' + key + '" aria-expanded="' + isOpen + '"><span class="num">' + (i + 1) + '</span><span class="tt">' + esc(s.t) + '</span></button><span class="chip ' + chipW[1] + ' who">' + chipW[0] + '</span><span class="chip ' + state[1] + '">' + state[0] + '</span></div><div class="sb" ' + (isOpen ? "" : "hidden") + ">" + body + "</div></div>";
+    return '<div class="stepcard' + (confirmed ? " done" : mdone ? " mine-done" : ts === "active" ? " active" : "") + '" id="step-' + key + '"><div class="sh"><button type="button" class="sbtn" data-act="toggle" data-key="' + key + '" aria-expanded="' + isOpen + '"><span class="num">' + (confirmed || mdone ? ic("check", "ic s") : i + 1) + '</span><span class="tt">' + esc(s.t) + '</span></button><span class="chip ' + chipW[1] + ' who">' + chipW[0] + '</span><span class="chip ' + state[1] + '">' + state[0] + '</span></div><div class="sb" ' + (isOpen ? "" : "hidden") + ">" + body + "</div></div>";
   }
   function firstOpen(tr) { for (var i = 0; i < C[tr].steps.length; i++) { if (C[tr].steps[i].w !== "aligned" && stepStatus(tr, i) !== "done" && !mine(tr, i)) return i; } return -1; }
+  function stepSt(tr, i) { return stepStatus(tr, i) === "done" || mine(tr, i) ? "done" : stepStatus(tr, i) === "active" ? "active" : "todo"; }
   function progress(tr) {
-    var n = C[tr].steps.length, d = 0; for (var i = 0; i < n; i++) if (stepStatus(tr, i) === "done" || mine(tr, i)) d++;
-    return '<div class="progress"><div class="pbar"><i data-w="' + Math.round(d / n * 100) + '"></i></div><span>' + d + " of " + n + " steps done</span></div>";
+    var n = C[tr].steps.length, d = 0, here = -1, nodes = ""; for (var i = 0; i < n; i++) { if (stepSt(tr, i) === "done") d++; else if (here < 0) here = i; }
+    for (var m = 0; m < n; m++) { var sm = stepSt(tr, m); nodes += (m ? '<span class="wfl ' + (stepSt(tr, m - 1) === "done" ? "done" : "") + '"></span>' : "") + '<button type="button" class="wfn ' + sm + (m === here ? " here" : "") + '" data-act="gostep" data-key="' + tr + "-" + (m + 1) + '"><span class="wfc">' + (sm === "done" ? ic("check", "ic s") : m + 1) + '</span><span class="wft">' + esc(C[tr].steps[m].t) + "</span></button>"; }
+    return '<div class="stepper" role="group" aria-label="Steps">' + nodes + '</div><p class="stepsum">' + d + " of " + n + " steps done" + (d === n ? " · All done" : here >= 0 ? " · Next: step " + (here + 1) : "") + "</p>";
   }
   function section(tr) {
     var c = C[tr], html = '<section class="section" id="' + tr + '"><div class="tone"><span class="tic">' + ic(c.icon, "ic xl") + "</span><div><h2>" + esc(c.title) + "</h2><p>" + esc(c.lead) + "</p></div></div>";
@@ -130,7 +132,7 @@
     if (tr === "health") {
       html += c.qs.map(function (q, i) { var v = (get("health.answers") || {})[i] || "", n = "hq" + i; function r(val, cls, lab) { return '<input type="radio" id="' + n + val + '" name="' + n + '" data-set="health.answers.' + i + '" value="' + val + '"' + (v === val ? " checked" : "") + '><label class="' + cls + '" for="' + n + val + '">' + lab + "</label>"; }
         return '<div class="q"><div><b>' + (i + 1) + ". " + esc(q[0]) + '</b><div class="why">' + esc(q[1]) + '</div></div><div class="seg" role="radiogroup" aria-label="Question ' + (i + 1) + '">' + r("y", "y", "Yes") + r("n", "n", "No") + r("u", "u", "Not sure") + "</div></div>"; }).join("");
-    } else html += progress(tr) + c.steps.map(function (s, i) { return stepCard(tr, i); }).join("");
+    } else html += progress(tr) + '<div class="wf">' + c.steps.map(function (s, i) { return stepCard(tr, i); }).join("") + "</div>";
     return html + "</section>";
   }
   function render() {
@@ -160,6 +162,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b) return; var act = b.dataset.act;
     if (act === "toggle") { var sb = b.closest(".stepcard").querySelector(".sb"); open[b.dataset.key] = sb.hidden; sb.hidden = !sb.hidden; b.setAttribute("aria-expanded", String(!sb.hidden)); }
+    else if (act === "gostep") { var gc = document.getElementById("step-" + b.dataset.key); if (gc) { var gb = gc.querySelector(".sb"); if (gb.hidden) { gb.hidden = false; open[b.dataset.key] = true; gc.querySelector(".sbtn").setAttribute("aria-expanded", "true"); } gc.scrollIntoView({ behavior: "smooth", block: "start" }); } }
     else if (act === "copyel") { var text = document.getElementById(b.dataset.el).textContent, ok = function () { toast("Copied. Fill in the [brackets] before sending."); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, function () { toast("Select the text and copy it."); }); else toast("Select the text and copy it."); }
     else if (act === "pickfile") pickFile(b.dataset.track, b.dataset.doc);
     else if (act === "delfile") {

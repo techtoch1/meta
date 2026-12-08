@@ -324,3 +324,7 @@ tr.grp td[colspan] { max-width: 0; white-space: nowrap; overflow: hidden; text-o
 .wf .stepcard.done { border-left-width: 1px; } .wf .stepcard.done .num { background: var(--ok); border-color: var(--ok); color: #fff; } .wf .stepcard.skip .num { border-style: dashed; }
 .wf .stepcard .sbtn { padding-left: 16px; } .wf .stepcard .sb { padding-left: 20px; }
 @media (max-width: 700px) { .wf { padding-left: 40px; } .wf .stepcard .num { left: -40px; width: 30px; height: 30px; font-size: 14px; } .wf .stepcard::before { left: -26px; top: 40px; } .wft { display: none; } .wfn { min-width: 0; } }
+.wf .stepcard.mine-done::before { background: var(--ok); } .wf .stepcard.mine-done .num { background: var(--ok); border-color: var(--ok); color: #fff; }
+.cwrap .stepper, .cp .stepper { margin-top: 8px; } .cp .wfc { width: 42px; height: 42px; font-size: 18px; } .cp .wft { font-size: 14px; } .cp .stepsum { font-size: 16px; }
+.cp .wf .stepcard { border-width: 1px; margin-bottom: 16px; } .cp .wf .stepcard .num { width: 40px; height: 40px; font-size: 17px; } .cp .wf .stepcard .sb { padding: 4px 20px 20px 20px; } .cp .wf .stepcard .sbtn { padding-left: 16px; }
+.cp .wf .stepcard.active { border-width: 1px; }
