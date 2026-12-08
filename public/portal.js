@@ -242,7 +242,7 @@
     all.checked = n > 0 && n === listState.shownIds.length; all.indeterminate = n > 0 && n < listState.shownIds.length;
   }
   function assignedCell(c) { return c.assigned_to ? esc(c.assigned_name) + (c.assigned_active ? "" : ' <span class="chip warn">Inactive</span>') : '<span class="chip warn">Unassigned</span>'; }
-  var listState = { q: "", proc: "", who: "", archived: false, rows: [], shownIds: [], bulkTo: "", bulkH: "" }, selected = {};
+  var listState = { quick: "", q: "", proc: "", who: "", archived: false, rows: [], shownIds: [], bulkTo: "", bulkH: "" }, selected = {};
   var curHoldingId = null, holdT = null, holdDirty = false;
   function viewHolding(id) {
     curHoldingId = id; cur = null;
@@ -273,27 +273,44 @@
   var PN = { access: "Access recovery", verify: "Verification", whatsapp: "WhatsApp API", wname: "WhatsApp name", hader: "Hader prerequisites", health: "Health check" };
   function procNames(c) { return c.procedures ? c.procedures.filter(function (x) { return x !== "health"; }).map(function (x) { return PN[x]; }).join(" + ") || "Health check" : '<span class="chip warn">Not chosen</span>'; }
   function statusChips(c) { if (!c.procedures) return '<span class="muted">—</span>'; var o = []; if (c.procedures.indexOf("access") >= 0) o.push(chip(ACCESS, c.access_status)); if (c.procedures.indexOf("verify") >= 0) o.push(chip(VERIFY, c.verify_status)); if (c.procedures.indexOf("whatsapp") >= 0) o.push(chip(WA, c.whatsapp_status)); if (c.procedures.indexOf("wname") >= 0) o.push(chip(DNS, c.wname_status)); if (c.procedures.indexOf("hader") >= 0) o.push(chip(HD, c.hader_status)); return o.length ? '<div class="chips">' + o.join("") + "</div>" : '<span class="muted">—</span>'; }
+  var QUICK = [["", "All"], ["access", "Need access help"], ["verify", "Verification in progress"], ["verified", "Verified"], ["updates", "Client updates"], ["overdue", "Reviews overdue"]];
+  function quickMatch(c, v, t) { return !v || (v === "access" && ["investigating", "requested", "claim"].indexOf(c.access_status) >= 0) || (v === "verify" && ["gathering", "domain", "submitted"].indexOf(c.verify_status) >= 0) || (v === "verified" && c.verify_status === "approved") || (v === "updates" && c.client_update) || (v === "overdue" && c.review_date && c.review_date < t); }
+  function procLines(c) {
+    var pr = c.procedures || [], o = [];
+    if (!pr.length) return '<span class="chip warn">No procedure chosen</span>';
+    if (pr.indexOf("access") >= 0) o.push(["Access recovery", chip(ACCESS, c.access_status)]);
+    if (pr.indexOf("verify") >= 0) o.push(["Verification", chip(VERIFY, c.verify_status)]);
+    if (pr.indexOf("whatsapp") >= 0) o.push(["WhatsApp API", chip(WA, c.whatsapp_status)]);
+    if (pr.indexOf("wname") >= 0) o.push(["WhatsApp name", chip(DNS, c.wname_status)]);
+    if (pr.indexOf("hader") >= 0) o.push(["Hader prerequisites", chip(HD, c.hader_status)]);
+    if (pr.indexOf("health") >= 0) o.push(["Health check", c.health_answered ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " issue" + (c.health_issues > 1 ? "s" : "") + "</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>']);
+    return o.map(function (x) { return '<div class="pl"><span class="pln">' + x[0] + "</span>" + x[1] + "</div>"; }).join("");
+  }
+  function initials(n) { return (n || "?").split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(""); }
   function rowHtml(c, grouped, t) {
-    var h = c.health_answered ? (c.health_issues ? '<span class="chip bad">' + c.health_issues + " issue" + (c.health_issues > 1 ? "s" : "") + "</span>" : '<span class="chip ok">All good</span>') : '<span class="chip none">Not checked</span>';
-    var r = c.review_date ? '<span class="' + (c.review_date < t ? "chip bad" : "") + '">' + esc(fmtDate(c.review_date)) + "</span>" : '<span class="muted">Not set</span>';
-    var first = grouped ? esc(c.name) : (c.contact_name_eff ? esc(c.contact_name_eff) : '<span class="muted nocontact">No contact person yet</span>'), second = grouped ? (c.contact_name && c.contact_name !== ((holdings.filter(function (x) { return x.id === c.holding_id; })[0] || {}).contact_name || "") ? esc(c.contact_name) : "") : esc(c.name);
-    return '<tr class="click' + (grouped ? " child" : "") + '" data-go="#/clients/' + c.id + '/overview" tabindex="0"><td class="sel"><input type="checkbox" class="rowsel" data-id="' + c.id + '"' + (selected[c.id] ? " checked" : "") + ' aria-label="Select ' + esc(c.name) + '"></td><td><div class="nm">' + first + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div>' + (second ? '<div class="sub">' + second + '</div>' : '') + '</td><td class="num">' + (c.whatsapp_number ? esc(c.whatsapp_number) : '<span class="muted">—</span>') + "</td><td>" + procNames(c) + "</td><td>" + statusChips(c) + (c.procedures && c.procedures.indexOf("health") >= 0 ? " " + h : "") + "</td><td>" + assignedCell(c) + "</td><td>" + r + "</td></tr>";
+    var hc = (holdings.filter(function (x) { return x.id === c.holding_id; })[0] || {}).contact_name || "";
+    var who = c.contact_name_eff && !(grouped && c.contact_name_eff === hc) ? c.contact_name_eff : "";
+    var sub = [who ? '<span>' + esc(who) + "</span>" : "", c.whatsapp_number ? '<span class="num">' + ic("phone", "ic s") + esc(c.whatsapp_number) + "</span>" : '<span class="muted">No WhatsApp number</span>'].filter(Boolean).join("");
+    var rv = c.review_date ? (c.review_date < t ? '<span class="chip bad">Review overdue</span>' : '<span class="muted">Review ' + esc(fmtDate(c.review_date)) + "</span>") : "";
+    var asg = c.assigned_to ? '<span class="av" aria-hidden="true">' + esc(initials(c.assigned_name)) + "</span><span>" + esc(c.assigned_name) + (c.assigned_active ? "" : ' <span class="chip warn">Inactive</span>') + "</span>" : '<span class="chip warn">Unassigned</span>';
+    return '<div class="click cc' + (grouped ? " child" : "") + (selected[c.id] ? " on" : "") + '" data-go="#/clients/' + c.id + '/overview" tabindex="0"><span class="sel"><input type="checkbox" class="rowsel" data-id="' + c.id + '"' + (selected[c.id] ? " checked" : "") + ' aria-label="Select ' + esc(c.name) + '"></span><div class="ccmain"><div class="nm">' + esc(c.name) + (c.client_update ? ' <span class="chip warn">Client update</span>' : "") + '</div><div class="ccsub">' + sub + '</div></div><div class="ccproc">' + procLines(c) + '</div><div class="ccmeta"><div class="asg">' + asg + "</div>" + (rv ? "<div>" + rv + "</div>" : "") + "</div></div>";
   }
   function listBody(shown, t) {
     var by = {}, none = []; shown.forEach(function (c) { if (c.holding_id) (by[c.holding_id] = by[c.holding_id] || []).push(c); else none.push(c); });
     var ids = Object.keys(by).sort(function (x, y) { return (by[x][0].holding_name || "").toLowerCase() < (by[y][0].holding_name || "").toLowerCase() ? -1 : 1; }), out = "";
     ids.forEach(function (id) {
       var hh = holdings.filter(function (x) { return String(x.id) === id; })[0] || {}, rows = by[id], open = !collapsed[id], allSel = rows.every(function (c) { return selected[c.id]; });
-      out += '<tr class="grp"><td class="sel"><input type="checkbox" class="grpsel" data-id="' + id + '"' + (allSel ? " checked" : "") + ' aria-label="Select every business in ' + esc(hh.name || "") + '"></td><td colspan="6"><button type="button" class="gtoggle" data-act="togglegroup" data-id="' + id + '" aria-expanded="' + open + '">' + ic(open ? "down" : "chev", "ic s") + '<b>' + esc(rows[0].holding_name) + '</b></button><span class="gmeta">' + (hh.contact_name && hh.contact_name !== rows[0].holding_name ? esc(hh.contact_name) + " · " : "") + rows.length + " business" + (rows.length > 1 ? "es" : "") + '</span><a class="gopen" href="#/holdings/' + id + '">Open holding</a></td></tr>';
-      if (open) rows.forEach(function (c) { out += rowHtml(c, true, t); });
+      out += '<section class="hold"><div class="grp"><span class="sel"><input type="checkbox" class="grpsel" data-id="' + id + '"' + (allSel ? " checked" : "") + ' aria-label="Select every business in ' + esc(hh.name || "") + '"></span><button type="button" class="gtoggle" data-act="togglegroup" data-id="' + id + '" aria-expanded="' + open + '">' + ic(open ? "down" : "chev", "ic s") + '<b>' + esc(rows[0].holding_name) + '</b></button><span class="gmeta">' + (hh.contact_name && hh.contact_name !== rows[0].holding_name ? esc(hh.contact_name) + (hh.phone ? " · " + esc(hh.phone) : "") + " · " : "") + rows.length + " business" + (rows.length > 1 ? "es" : "") + '</span><a class="gopen" href="#/holdings/' + id + '">Open holding</a></div>';
+      if (open) out += '<div class="hbody">' + rows.map(function (c) { return rowHtml(c, true, t); }).join("") + "</div>";
+      out += "</section>";
     });
-    if (none.length) { if (ids.length) out += '<tr class="grp plain"><td></td><td colspan="6"><span class="gmeta">Single businesses</span></td></tr>'; none.forEach(function (c) { out += rowHtml(c, false, t); }); }
+    if (none.length) { if (ids.length) out += '<h3 class="seclbl">Single businesses</h3>'; out += '<div class="cards">' + none.map(function (c) { return rowHtml(c, false, t); }).join("") + "</div>"; }
     return out;
   }
   function paintList() {
     var el = document.getElementById("cl"); if (!el) return;
     var rows = listState.rows, t = today(), q = listState.q.toLowerCase();
-    var shown = rows.filter(function (c) { return (!listState.who || (listState.who === "me" ? me && c.assigned_to === me.id : listState.who === "none" ? !c.assigned_to : String(c.assigned_to) === listState.who)) && (!listState.proc || (c.procedures || []).indexOf(listState.proc) >= 0) && (!q || (c.name + " " + c.contact_name_eff + " " + c.email_eff + " " + c.phone_eff + " " + (c.whatsapp_number || "") + " " + (c.holding_name || "")).toLowerCase().indexOf(q) >= 0); });
+    var shown = rows.filter(function (c) { return (!listState.who || (listState.who === "me" ? me && c.assigned_to === me.id : listState.who === "none" ? !c.assigned_to : String(c.assigned_to) === listState.who)) && (!listState.proc || (c.procedures || []).indexOf(listState.proc) >= 0) && quickMatch(c, listState.quick, t) && (!q || (c.name + " " + c.contact_name_eff + " " + c.email_eff + " " + c.phone_eff + " " + (c.whatsapp_number || "") + " " + (c.holding_name || "")).toLowerCase().indexOf(q) >= 0); });
     var needs = rows.filter(function (c) { return ["investigating", "requested", "claim"].indexOf(c.access_status) >= 0; }).length;
     var prog = rows.filter(function (c) { return ["gathering", "domain", "submitted"].indexOf(c.verify_status) >= 0; }).length;
     var ver = rows.filter(function (c) { return c.verify_status === "approved"; }).length;
@@ -302,11 +319,11 @@
     var over = rows.filter(function (c) { return c.review_date && c.review_date < t; }).length;
     var html = "";
     listState.shownIds = shown.map(function (c) { return c.id; }); Object.keys(selected).forEach(function (k) { if (listState.shownIds.indexOf(Number(k)) < 0) delete selected[k]; });
-    if (!listState.archived) html += '<div class="stats"><div class="stat info"><b>' + rows.length + "</b><span>Active clients</span></div><div class=\"stat info\"><b>" + mine + "</b><span>Assigned to me</span></div><div class=\"stat " + (needs ? "bad" : "") + '"><b>' + needs + "</b><span>Need access help</span></div><div class=\"stat " + (prog ? "warn" : "") + '"><b>' + prog + "</b><span>Verification in progress</span></div><div class=\"stat ok\"><b>" + ver + "</b><span>Verified</span></div><div class=\"stat " + (upd ? "warn" : "") + '"><b>' + upd + "</b><span>Client updates to review</span></div><div class=\"stat " + (over ? "warn" : "") + '"><b>' + over + "</b><span>Reviews overdue</span></div></div>";
+    if (!listState.archived) html += '<div class="quick" role="group" aria-label="Quick filters">' + QUICK.map(function (x) { var n = x[0] ? rows.filter(function (c) { return quickMatch(c, x[0], t); }).length : rows.length; if (x[0] && !n && listState.quick !== x[0]) return ""; return '<button type="button" class="qf' + (listState.quick === x[0] ? " on" : "") + (x[0] && n ? " has-" + x[0] : "") + '" data-act="quick" data-v="' + x[0] + '">' + x[1] + " <b>" + n + "</b></button>"; }).join("") + "</div>";
     html += '<div class="toolbar"><div class="search">' + ic("search") + '<input type="search" id="sq" placeholder="Search clients" aria-label="Search clients" value="' + esc(listState.q) + '"></div><select id="af" class="pfilter" aria-label="Filter by assignee"><option value="">Everyone</option><option value="me"' + (listState.who === "me" ? " selected" : "") + '>Assigned to me</option><option value="none"' + (listState.who === "none" ? " selected" : "") + '>Unassigned</option>' + team.map(function (u) { return '<option value="' + u.id + '"' + (listState.who === String(u.id) ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + '</select><select id="pf" class="pfilter" aria-label="Filter by procedure"><option value="">All procedures</option><option value="access"' + (listState.proc === "access" ? " selected" : "") + '>Access recovery</option><option value="verify"' + (listState.proc === "verify" ? " selected" : "") + '>Verification</option><option value="whatsapp"' + (listState.proc === "whatsapp" ? " selected" : "") + '>WhatsApp API</option><option value="wname"' + (listState.proc === "wname" ? " selected" : "") + '>WhatsApp name</option><option value="hader"' + (listState.proc === "hader" ? " selected" : "") + '>Hader prerequisites</option></select><button class="btn plain sm" data-act="togglearch">' + (listState.archived ? "Show active clients" : "Show archived") + "</button></div>";
     if (!rows.length) html += '<div class="panel empty"><h2>' + (listState.archived ? "No archived clients" : "No clients yet") + "</h2><p>" + (listState.archived ? "Archived clients appear here." : "Add your first client to start tracking their access and verification.") + "</p>" + (listState.archived ? "" : '<button class="btn" data-act="newclient">' + ic("plus") + "New client</button>") + "</div>";
     else if (!shown.length) html += '<div class="panel empty"><h2>No match</h2><p>Nothing matches “' + esc(listState.q) + "”.</p></div>";
-    else html += bulkBar(shown) + '<div class="tablewrap"><table class="clients"><thead><tr><th class="sel"><input type="checkbox" id="selall" aria-label="Select all shown businesses"></th><th>Client</th><th>WhatsApp</th><th>Procedure</th><th>Status</th><th>Assigned to</th><th>Next review</th></tr></thead><tbody>' + listBody(shown, t) + "</tbody></table></div>";
+    else html += bulkBar(shown) + '<label class="selallrow"><input type="checkbox" id="selall" aria-label="Select all shown businesses"> <span>Select all ' + shown.length + ' shown</span></label><div class="clist">' + listBody(shown, t) + "</div>";
     var focus = document.activeElement && document.activeElement.id === "sq", pos = focus ? document.activeElement.selectionStart : 0;
     el.innerHTML = html; syncSelAll(); if (focus) { var s = document.getElementById("sq"); s.focus(); s.setSelectionRange(pos, pos); }
   }
@@ -530,9 +547,9 @@
     var dr = t.closest(".docrow"); if (dr && t.type === "radio") dr.classList.toggle("have", t.value === "have");
     touch(t.dataset.s);
   });
-  document.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("tr.click")) { e.preventDefault(); location.hash = e.target.dataset.go; } });
+  document.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".click")) { e.preventDefault(); location.hash = e.target.dataset.go; } });
   document.addEventListener("click", function (e) {
-    var row = e.target.closest("tr.click"); if (row && !e.target.closest("a,button,input,label,.sel")) { location.hash = row.dataset.go; return; }
+    var row = e.target.closest(".click"); if (row && !e.target.closest("a,button,input,label,.sel,select")) { location.hash = row.dataset.go; return; }
     var b = e.target.closest("[data-act]"); if (!b) return; var act = b.dataset.act;
     var fail = function (x) { toast(x.message); };
     if (act === "logout") { flushAll().then(function () { return api("POST", "/api/logout"); }).catch(function () {}).then(function () { me = null; cur = null; showLogin(); }); }
@@ -564,6 +581,7 @@
     else if (act === "bulkdeletego") {
       b.disabled = true; api("POST", "/api/clients/bulk-delete", { ids: Object.keys(selected).map(Number) }).then(function (x) { closeModal(); selected = {}; toast(x.deleted + " client" + (x.deleted === 1 ? "" : "s") + " deleted"); return loadHoldings().then(loadList); }).catch(function (x) { b.disabled = false; toast(x.message); });
     }
+    else if (act === "quick") { listState.quick = b.dataset.v; paintList(); }
     else if (act === "togglegroup") { collapsed[b.dataset.id] = !collapsed[b.dataset.id]; paintList(); }
     else if (act === "newholding" || (act === "bulkgroup" && listState.bulkH === "new")) {
       var bulk = act === "bulkgroup", src = bulk ? (listState.rows.filter(function (c) { return selected[c.id]; })[0] || {}) : {};

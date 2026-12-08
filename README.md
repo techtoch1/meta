@@ -51,7 +51,7 @@ Every client has an owner. A new client is assigned to the person who creates it
 
 ## Choosing the procedures
 
-Every client is created with one or more procedures, each a card you can tick independently: **Access recovery**, **Verification**, **WhatsApp API**, **WhatsApp name verification**, **Hader onboarding prerequisites** and **Health check**. Most clients need just one. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list shows each client's procedures and can be filtered by procedure. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept.
+Every client is created with one or more procedures, each a card you can tick independently: **Access recovery**, **Verification**, **WhatsApp API**, **WhatsApp name verification**, **Hader onboarding prerequisites** and **Health check**. Most clients need just one. The team page then shows only what applies: its tabs, steps, documents, status chips, next action and client link. The client list is a set of cards (business, contact and WhatsApp number, each procedure with its own status, assignee and review date), with quick filters across the top and holdings as grouped sections. The choice can be changed from the client's Overview (**Change**); switching a procedure off only hides it, and anything already entered is kept.
 
 ## Hader onboarding prerequisites procedure
 
