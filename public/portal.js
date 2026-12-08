@@ -153,7 +153,7 @@
     return '<div class="panel procbar"><span class="lbl">Procedure</span> ' + PROC.filter(function (x) { return has(x[0]); }).map(function (x) { return '<span class="chip info">' + x[1] + "</span>"; }).join(" ") + ' <button class="btn plain sm" data-act="editprocs">Change</button></div>';
   }
   function tabList() {
-    var t2 = [["overview", "Overview"], ["profile", "Profile"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]); if (has("wname")) t2.push(["wname", "WhatsApp name"]); if (has("hader")) { t2.push(["hader", "Hader prerequisites"]); t2.push(["hader-whatsapp", "Hader WhatsApp"]); }
+    var t2 = [["overview", "Overview"]]; if (has("access")) t2.push(["access", "Access recovery"]); if (has("verify")) t2.push(["verify", "Verification"]); if (has("whatsapp")) t2.push(["whatsapp", "WhatsApp API"]); if (has("wname")) t2.push(["wname", "WhatsApp name"]); if (has("hader")) { t2.push(["hader", "Hader prerequisites"]); t2.push(["hader-whatsapp", "Hader WhatsApp"]); }
     if (has("verify") || has("whatsapp") || has("wname")) t2.push(["documents", "Documents"]); if (has("health")) t2.push(["health", "Health check"]); t2.push(["activity", "Activity"]); return t2;
   }
   function kvList(rows) { var r = rows.filter(function (x) { return x[1]; }); return r.length ? '<dl class="kvl">' + r.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl>" : '<p class="muted">Nothing entered yet.</p>'; }
@@ -557,7 +557,7 @@
     else if (act === "newclient") { openNewClient(null); }
     else if (act === "createclient") {
       api("POST", "/api/clients", { name: $id("nc_name").value, contact_name: $id("nc_contact").value, contact_role: $id("nc_role").value, phone: $id("nc_phone").value, whatsapp_number: $id("nc_wa").value, email: $id("nc_email").value, country: $id("nc_country").value, review_date: $id("nc_review").value, procedures: readProcs("nc"), assigned_to: $id("nc_assign").value ? Number($id("nc_assign").value) : null, holding_id: $id("nc_hold").value ? Number($id("nc_hold").value) : null })
-        .then(function (r) { closeModal(); cur = null; location.hash = "#/clients/" + r.client.id + "/profile"; }).catch(function (x) { $id("me").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
+        .then(function (r) { closeModal(); cur = null; location.hash = "#/clients/" + r.client.id + "/overview"; }).catch(function (x) { $id("me").innerHTML = '<div class="err">' + esc(x.message) + "</div>"; });
     }
     else if (act === "closemodal") closeModal();
     else if (act === "importclients") {
@@ -576,7 +576,7 @@
     }
     else if (act === "bulkdelete") {
       var dl = listState.rows.filter(function (c) { return selected[c.id]; }); if (!dl.length) return;
-      openModal('<h2>Delete ' + dl.length + ' client' + (dl.length > 1 ? "s" : "") + '?</h2><p>This permanently deletes the client' + (dl.length > 1 ? "s" : "") + ' below with their steps, notes, history and uploaded files. It can’t be undone.</p><ul class="dellist">' + dl.map(function (c) { return "<li>" + esc(c.name) + "</li>"; }).join("") + '</ul><p class="muted small">To just hide a client, use Archive on its Profile tab instead.</p><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn danger" data-act="bulkdeletego">Delete permanently</button></div>');
+      openModal('<h2>Delete ' + dl.length + ' client' + (dl.length > 1 ? "s" : "") + '?</h2><p>This permanently deletes the client' + (dl.length > 1 ? "s" : "") + ' below with their steps, notes, history and uploaded files. It can’t be undone.</p><ul class="dellist">' + dl.map(function (c) { return "<li>" + esc(c.name) + "</li>"; }).join("") + '</ul><p class="muted small">To just hide a client, use Archive on its Overview tab instead.</p><div class="foot"><button class="btn plain" data-act="closemodal">Cancel</button><button class="btn danger" data-act="bulkdeletego">Delete permanently</button></div>');
     }
     else if (act === "bulkdeletego") {
       b.disabled = true; api("POST", "/api/clients/bulk-delete", { ids: Object.keys(selected).map(Number) }).then(function (x) { closeModal(); selected = {}; toast(x.deleted + " client" + (x.deleted === 1 ? "" : "s") + " deleted"); return loadHoldings().then(loadList); }).catch(function (x) { b.disabled = false; toast(x.message); });

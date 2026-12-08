@@ -35,7 +35,7 @@ The first line of each client is the **contact person** and the line under it is
 
 ## Business profile
 
-Every client has a **Profile** tab, and you land on it right after creating a client. It holds the business name, legal name, website, address, country and next review date, the **WhatsApp number**, the main contact (name, role, phone, email), any number of **other contacts**, and notes. Everything saves as you type. The Overview shows a read-only summary, lists what is still missing, and links to the Profile. Profile details stay inside the team portal: they are never shown on the client's link, and the PDF includes them.
+Every client's **Overview** tab holds the profile (there is no separate Profile tab), and you land on it right after creating a client. It holds the business name, legal name, website, address, country and next review date, the **WhatsApp number**, the main contact (name, role, phone, email), any number of **other contacts**, and notes. Everything saves as you type. The Overview shows a read-only summary, lists what is still missing, and links to the Profile. Profile details stay inside the team portal: they are never shown on the client's link, and the PDF includes them.
 
 ## WhatsApp number
 
